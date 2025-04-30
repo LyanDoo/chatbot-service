@@ -13,11 +13,26 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from decimal import Decimal
 from typing import List, Dict
+import requests
+import time
 
 # Constants
 INVOICE_DIR = "invoices"
 ORDER_DB_PATH = "milvus_orders.json"
 TAX_RATE = Decimal('0.10')  # 10% tax rate
+
+# Add these constants at the top
+OPENROUTER_API_KEY = os.environ.get(
+    "OPENROUTER_API_KEY",
+    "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"
+)
+
+# Add state constants
+STATE_INITIAL = "initial"
+STATE_RECOMMENDATION = "recommendation"
+STATE_COLLECT_DATA = "collect_data"
+STATE_CONFIRMATION = "confirmation"
+STATE_DONE = "done"
 
 # Create invoice directory if not exists
 os.makedirs(INVOICE_DIR, exist_ok=True)
@@ -45,6 +60,49 @@ class MilvusSearch:
         self.model = SentenceTransformer('intfloat/multilingual-e5-base')
         self.connect_milvus()
         self.load_orders()
+        self.state = STATE_INITIAL
+        self.conversation_history = []
+        self.last_recommendations = []
+
+    def call_openrouter_with_retry(
+        self,
+        model: str,
+        messages: List[Dict[str, str]],
+        temperature: float = 0.3,
+        max_retries: int = 3
+    ) -> str:
+        """Call OpenRouter API with retry mechanism"""
+        retries = 0
+        while retries < max_retries:
+            try:
+                res = requests.post(
+                    url="https://openrouter.ai/api/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": "https://yourdomain.com",
+                        "X-Title": "Chatbot Spare Parts",
+                    },
+                    json={
+                        "model": model,
+                        "messages": messages,
+                        "temperature": temperature,
+                    },
+                    timeout=30
+                )
+
+                if res.status_code == 200:
+                    return res.json()["choices"][0]["message"]["content"]
+                else:
+                    logger.error(f"API Error: {res.status_code} - {res.text}")
+                    retries += 1
+                    time.sleep(1)
+            except Exception as e:
+                logger.error(f"Error calling API: {e}")
+                retries += 1
+                time.sleep(1)
+
+        return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
 
     def generate_po_number(self):
         """Generate a unique Purchase Order number"""
@@ -293,23 +351,17 @@ class MilvusSearch:
             return []
 
     def display_results(self, results: list):
-        """Display search results"""
+        """Display search results in a simplified format"""
         if not results:
-            print("\n❌ No matching products found.")
+            print("\n🤖 Bot: Maaf, produk tidak ditemukan.")
             return
 
-        print("\n=== Search Results ===")
-        print("=" * 80)
+        print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:")
 
         for i, result in enumerate(results, 1):
-            print(f"\n📌 Result {i} (Match: {result['similarity']:.1f}%)")
-            print(f"   {'Kode':<10}: {result['kode']}")
-            print(f"   {'Nama':<10}: {result['nama_barang']}")
-            print(f"   {'Harga':<10}: Rp{result['harga']:,}")
-            print(f"   {'Stok':<10}: {result['stok']}")
-            print(f"   {'Kategori':<10}: {result['kategori']}")
+            print(f"\n{i}. {result['nama_barang']}")
 
-        print("\n" + "=" * 80)
+        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja ya (atau 'no' kalau gak jadi)")
 
     def close(self):
         """Close Milvus connection"""
@@ -322,49 +374,52 @@ class MilvusSearch:
 
     def process_order(self, selected_product):
         """Process order with multiple items"""
-        print("\n📝 Order Processing")
         order_items = []
 
         while True:
-            # Get quantity for current product
-            while True:
-                try:
-                    quantity = int(input(f"How many units of {selected_product['nama_barang']} would you like? "))
-                    if quantity > 0:
-                        break
-                    print("❌ Please enter a positive number")
-                except ValueError:
-                    print("❌ Please enter a valid number")
+            print("👤 You: ", end="")
+            try:
+                quantity = int(input())
+                if quantity <= 0:
+                    print("🤖 Bot: Eh, minimal 1 ya jumlahnya 😅")
+                    continue
+            except ValueError:
+                print("🤖 Bot: Aduh, ketik angka aja ya 😊")
+                continue
 
-            # Add item to order
             order_items.append(OrderItem(selected_product, quantity))
 
-            # Ask if want to order more
-            more = input("\nWould you like to order anything else? (yes/no): ").lower().strip()
+            print("\n🤖 Bot: Mau tambah oli lain gak? Ketik 'yes' kalau mau, 'no' kalau udah cukup")
+            print("👤 You: ", end="")
+            more = input().lower().strip()
+
             if more != 'yes':
                 break
 
-            # Show product search for additional items
-            query = input("\n🔎 What other product would you like to order? ")
-            results = self.search(query)
-            self.display_results(results)
+            print("\n🤖 Bot: Oke, mau cari oli apa lagi? Bisa ketik 'rekomendasi' kalau butuh saran")
+            print("👤 You: ", end="")
+            search_type = input().strip().lower()
 
-            if results:
-                choice = input("\nEnter product number: ").strip()
-                if choice.isdigit() and 1 <= int(choice) <= len(results):
-                    selected_product = results[int(choice)-1]
-                else:
-                    print("❌ Invalid selection")
-                    break
-            else:
-                print("❌ No products found")
-                break
+            if "rekomendasi" in search_type:
+                print("🤖 Bot: Untuk motor apa nih?")
+                print("👤 You: ", end="")
+                vehicle = input()
+                response = self.get_oil_recommendation(vehicle)
+                print(response)
 
-        # Get customer information
-        print("\nPlease provide your contact information:")
-        name = input("Name: ").strip()
-        email = input("Email: ").strip()
-        contact = input("Phone/WhatsApp: ").strip()
+        # Get customer info
+        print("\n🤖 Bot: Oke, buat kirim invoicenya nih, boleh minta data kamu?")
+        print("         Namanya siapa?")
+        print("👤 You: ", end="")
+        name = input().strip()
+
+        print("\n🤖 Bot: Email-nya apa? (boleh dikosongkan)")
+        print("👤 You: ", end="")
+        email = input().strip()
+
+        print("\n🤖 Bot: Nah, terakhir nih. Nomor WA yang bisa dihubungi:")
+        print("👤 You: ", end="")
+        contact = input().strip()
 
         if not name or not contact:
             print("❌ Invalid contact information")
@@ -402,34 +457,170 @@ class MilvusSearch:
         else:
             print("Order cancelled")
 
+    def get_oil_recommendation(self, vehicle_info: str) -> str:
+        """Get oil recommendations using OpenRouter AI"""
+        try:
+            recommendation_prompt = [
+                {
+                    "role": "system",
+                    "content": """
+                    Kamu adalah ahli oli motor dengan pengetahuan mendalam.
+                    Berikan 3 rekomendasi oli yang paling cocok berdasarkan:
+                    - Spesifikasi mesin
+                    - Jenis penggunaan (harian/sport)
+                    - Kondisi cuaca Indonesia
+                    - Ketersediaan di pasaran
+
+                    Format output harus:
+                    1. [Merek] [Tipe] [SAE Grade]
+                    2. [Merek] [Tipe] [SAE Grade]
+                    3. [Merek] [Tipe] [SAE Grade]
+
+                    Tanpa penjelasan tambahan.
+                    """
+                },
+                {
+                    "role": "user",
+                    "content": f"Rekomendasi oli terbaik untuk {vehicle_info}"
+                }
+            ]
+
+            # Get AI recommendations
+            llm_response = self.call_openrouter_with_retry(
+                "meta-llama/llama-4-scout:free",
+                recommendation_prompt
+            )
+
+            # Parse recommendations and search products
+            products = []
+            for line in llm_response.split('\n'):
+                if line.strip() and line[0].isdigit():
+                    # Extract oil name and search
+                    oil_spec = line.split('.')[1].strip()
+                    results = self.search(oil_spec)
+                    if results:
+                        products.append(results[0])
+
+            # Format response with recommendations and available products
+            response = [f"🏍️ Rekomendasi oli untuk {vehicle_info}:\n"]
+
+            if products:
+                for i, product in enumerate(products, 1):
+                    response.extend([
+                        f"{i}. {product['nama_barang']}",
+                        f"   💰 Harga: Rp{product['harga']:,}",
+                        ""
+                    ])
+                response.append("Ketik nomor produk untuk pesan.")
+                self.last_recommendations = products
+                self.state = STATE_RECOMMENDATION
+            else:
+                response.append("❌ Maaf, produk tidak ditemukan.")
+                self.state = STATE_INITIAL
+
+            return "\n".join(response)
+
+        except Exception as e:
+            logger.error(f"Error getting recommendations: {e}")
+            return "Maaf, terjadi kesalahan dalam memberikan rekomendasi."
+
+    def process_input(self, user_input: str) -> str:
+        """Process user input based on current state"""
+        # Add to conversation history
+        self.conversation_history.append({"role": "user", "content": user_input})
+
+        try:
+            if user_input.lower() == 'exit':
+                return "Terima kasih telah menggunakan layanan kami."
+
+            # Handle states
+            if self.state == STATE_INITIAL:
+                if "oli" in user_input.lower():
+                    response = self.get_oil_recommendation(user_input)
+                else:
+                    results = self.search(user_input)
+                    if results:
+                        self.last_recommendations = results
+                        self.state = STATE_RECOMMENDATION
+                        response = self.format_search_results(results)
+                    else:
+                        response = "Maaf, produk tidak ditemukan."
+
+            elif self.state == STATE_RECOMMENDATION:
+                # Handle product selection
+                if user_input.isdigit() and int(user_input) <= len(self.last_recommendations):
+                    selected_product = self.last_recommendations[int(user_input)-1]
+                    self.state = STATE_COLLECT_DATA
+                    response = f"Anda memilih: {selected_product['nama_barang']}\n\nSilakan berikan nama dan nomor WhatsApp Anda."
+                else:
+                    response = "Pilihan tidak valid. Silakan pilih nomor produk yang tersedia."
+
+            # ...handle other states...
+
+            self.conversation_history.append({"role": "assistant", "content": response})
+            return response
+
+        except Exception as e:
+            logger.error(f"Error processing input: {e}")
+            return "Maaf, terjadi kesalahan. Silakan coba lagi."
+
 def main():
     searcher = MilvusSearch()
-    print("\n🔍 Milvus Product Search")
-    print("💡 Tips: Be specific with brand names and product types")
-    print("Type 'exit' to quit\n")
+    print("\n🤖 Bot: Halo! Selamat datang di toko oli kita ya! 👋")
+    print("         Kalau butuh saran oli bisa ketik 'rekomendasi' atau langsung aja ketik merek olinya")
+    print("         Kalau udah selesai, tinggal ketik 'exit' aja\n")
 
     try:
         while True:
-            query = input("🔎 Enter search query: ").strip()
+            print("🤖 Bot: Mau cari oli apa nih? 🔎")
+            print("👤 You: ", end="")
+            query = input().strip()
 
             if query.lower() == 'exit':
+                print("\n🤖 Bot: Oke, makasih ya udah mampir! Sampai ketemu lagi 👋")
                 break
 
             if query:
-                results = searcher.search(query)
-                searcher.display_results(results)
+                is_recommendation = any(keyword in query.lower() for keyword in ["rekomendasi", "recommend", "saran"])
+                is_general_oil = query.lower() == "oli" or query.lower() == "oli motor"
 
-                if results:
-                    choice = input("\nWant to order a product? Enter product number or 'no': ").strip()
-                    if choice.isdigit() and 1 <= int(choice) <= len(results):
-                        selected_product = results[int(choice)-1]
-                        searcher.process_order(selected_product)
+                if is_recommendation or is_general_oil:
+                    print("\n🤖 Bot: Bentar ya, aku cariin rekomendasi yang cocok...")
+                    response = searcher.get_oil_recommendation(query)
+                    print(response)
+
+                    if "Ketik nomor produk untuk pesan." in response:
+                        print("\n🤖 Bot: Mau pilih yang mana? Ketik nomornya aja ya")
+                        print("👤 You: ", end="")
+                        choice = input().strip()
+                        if choice.isdigit() and 1 <= int(choice) <= len(searcher.last_recommendations):
+                            selected_product = searcher.last_recommendations[int(choice)-1]
+                            print("\n🤖 Bot: Oke sip! Mau pesan berapa?")
+                            searcher.process_order(selected_product)
+                else:
+                    print(f"\n🤖 Bot: Oke, aku cariin dulu {query} ya...")
+                    results = searcher.search(query)
+
+                    if results:
+                        print("\n🤖 Bot: Nah, ini nih yang aku temuin:")
+                        searcher.display_results(results)
+
+                        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja (atau 'no' kalau gak jadi)")
+                        print("👤 You: ", end="")
+                        choice = input().strip()
+                        if choice.isdigit() and 1 <= int(choice) <= len(results):
+                            selected_product = results[int(choice)-1]
+                            print("\n🤖 Bot: Sip! Mau pesan berapa nih?")
+                            searcher.process_order(selected_product)
+                    else:
+                        print("\n🤖 Bot: Waduh, maaf nih kayaknya stok yang dicari lagi kosong 😅")
+                        print("         Coba ketik 'rekomendasi oli' deh, nanti aku kasih saran yang bagus! 💡")
             else:
-                print("⚠️ Please enter a valid query")
+                print("\n🤖 Bot: Eh, belum ketik apa-apa nih? Mau cari oli apa? 😊")
 
     finally:
         searcher.close()
-        print("\n👋 Search session ended")
+        print("\n👋 Terima kasih telah menggunakan layanan kami!")
 
 if __name__ == "__main__":
     main()

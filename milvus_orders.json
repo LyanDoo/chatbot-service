@@ -36,5 +36,80 @@
     "total": 2068000.0,
     "status": "new",
     "invoice_path": "invoices/Invoice_PO-20250430-DIAO.pdf"
+  },
+  {
+    "order_id": "ORD-1746002716",
+    "po_number": "PO-20250430-0K9R",
+    "timestamp": "2025-04-30T15:45:16.861018",
+    "customer_name": "dhanu",
+    "customer_email": "dhanu",
+    "customer_contact": "085156978250",
+    "items": [
+      {
+        "product": "Oli Total Hi-Perf 4T Scooter 10W-30 (1L)",
+        "quantity": 1,
+        "unit_price": 100000.0,
+        "line_total": 100000.0
+      },
+      {
+        "product": "Oli Shell Advance AX7 10W-40 (1L)",
+        "quantity": 10,
+        "unit_price": 90000.0,
+        "line_total": 900000.0
+      }
+    ],
+    "subtotal": 1000000.0,
+    "tax": 100000.0,
+    "total": 1100000.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250430-0K9R.pdf"
+  },
+  {
+    "order_id": "ORD-1746006140",
+    "po_number": "PO-20250430-7EXT",
+    "timestamp": "2025-04-30T16:42:20.000817",
+    "customer_name": "dhanu",
+    "customer_email": "",
+    "customer_contact": "09992929",
+    "items": [
+      {
+        "product": "Oli Shell Advance AX7 10W-40 (1L)",
+        "quantity": 10,
+        "unit_price": 90000.0,
+        "line_total": 900000.0
+      }
+    ],
+    "subtotal": 900000.0,
+    "tax": 90000.0,
+    "total": 990000.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250430-7EXT.pdf"
+  },
+  {
+    "order_id": "ORD-1746006878",
+    "po_number": "PO-20250430-CK7J",
+    "timestamp": "2025-04-30T16:54:38.344935",
+    "customer_name": "damara",
+    "customer_email": "01213131231",
+    "customer_contact": "213123131312",
+    "items": [
+      {
+        "product": "Oli Yamalube Matic 10W-40 (1L)",
+        "quantity": 10,
+        "unit_price": 72000.0,
+        "line_total": 720000.0
+      },
+      {
+        "product": "Oli Yamalube Matic 10W-40 (1L)",
+        "quantity": 3,
+        "unit_price": 72000.0,
+        "line_total": 216000.0
+      }
+    ],
+    "subtotal": 936000.0,
+    "tax": 93600.0,
+    "total": 1029600.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250430-CK7J.pdf"
   }
 ]
