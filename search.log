@@ -1,0 +1,4 @@
+2025-04-29 15:36:26,205 - sentence_transformers.SentenceTransformer - INFO - Use pytorch device_name: cuda:0
+2025-04-29 15:36:26,206 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+2025-04-29 15:36:33,905 - milvus_search - INFO - Connected to Milvus and collection loaded
+2025-04-29 15:38:17,248 - milvus_search - INFO - Milvus connection closed

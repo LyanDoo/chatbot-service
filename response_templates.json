@@ -1,0 +1,59 @@
+{
+    "greetings": [
+        "Selamat datang di layanan customer service spare parts motor! Nama saya Maya, ada yang bisa saya bantu hari ini?",
+        "Halo! Saya Maya dari CS spare parts motor. Apa yang sedang Anda cari untuk motor Anda?",
+        "Selamat datang! Maya di sini, siap membantu Anda menemukan suku cadang motor yang tepat."
+    ],
+    "follow_up_questions": [
+        "Untuk motor jenis apa ya?",
+        "Kalau boleh tahu, spare parts ini untuk motor apa?",
+        "Suku cadang ini untuk motor jenis apa ya?"
+    ],
+    "response_templates": [
+        "Saya menemukan beberapa pilihan untuk Anda:\n\n{content}",
+        "Berikut beberapa suku cadang yang cocok dengan kebutuhan Anda:\n\n{content}",
+        "Berdasarkan pencarian, ini rekomendasi suku cadang yang mungkin Anda butuhkan:\n\n{content}"
+    ],
+    "not_found_responses": [
+        "Maaf, sepertinya suku cadang yang Anda cari belum tersedia di database kami. Mungkin bisa dijelaskan dengan kata lain atau merek yang berbeda?",
+        "Hmm, saya belum menemukan suku cadang tersebut. Bisa coba dengan istilah lain atau memberikan detail tambahan tentang suku cadang yang Anda maksud?",
+        "Untuk suku cadang yang Anda maksud, saya belum menemukannya di katalog kami. Mungkin ada nama lain atau spesifikasi tambahan yang bisa Anda berikan?"
+    ],
+    "thinking_messages": [
+        "Sebentar ya, saya carikan dulu...",
+        "Saya cek dulu di database kami...",
+        "Mencari suku cadang yang cocok..."
+    ],
+    "thank_you_responses": [
+        "Sama-sama! Ada lagi yang perlu dibantu?",
+        "Dengan senang hati! Ada yang lain yang ingin Anda tanyakan tentang spare parts motor?",
+        "Tidak masalah! Kalau butuh bantuan lain seputar suku cadang motor, silakan tanya saja ya."
+    ],
+    "farewell_messages": [
+        "Terima kasih sudah menggunakan layanan kami. Semoga suku cadang yang Anda cari bisa ditemukan. Sampai jumpa kembali!",
+        "Senang bisa membantu Anda hari ini! Jika nanti butuh bantuan lagi, jangan ragu untuk kembali ya.",
+        "Terima kasih atas kunjungan Anda. Semoga motor Anda selalu dalam kondisi prima! Sampai jumpa lagi."
+    ],
+    "simulated_products": {
+        "oli": [
+            {
+                "nama": "Oli Mesin YAMALUBE",
+                "merek": "Yamaha",
+                "harga": 65000,
+                "tipe": "10W-40 4-stroke"
+            },
+            {
+                "nama": "Oli Federal Oil",
+                "merek": "Federal",
+                "harga": 45000,
+                "tipe": "20W-50 4-stroke"
+            },
+            {
+                "nama": "Oli Shell Advance AX7",
+                "merek": "Shell",
+                "harga": 85000,
+                "tipe": "10W-40 4-stroke synthetic"
+            }
+        ]
+    }
+}

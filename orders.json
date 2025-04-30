@@ -1,0 +1,106 @@
+[
+  {
+    "order_id": "ORD-1745563868",
+    "timestamp": "2025-04-25T13:51:08.800959",
+    "customer_name": "dhanu",
+    "customer_contact": "085156978250",
+    "product": "Berdasarkan pesan pengguna saat ini \"shell advance\", saya melakukan pencarian untuk menemukan produk yang sesuai.",
+    "original_query": "oli honda beat apa yang bagus?",
+    "status": "new"
+  },
+  {
+    "order_id": "ORD-1745564537",
+    "timestamp": "2025-04-25T14:02:17.340977",
+    "customer_name": "dhn",
+    "customer_contact": "12131231231",
+    "product": "\"1\", saya akan mencocokkan dengan daftar produk yang tersedia.",
+    "original_query": "yamalube",
+    "status": "new"
+  },
+  {
+    "order_id": "ORD-1745564628",
+    "timestamp": "2025-04-25T14:03:48.543604",
+    "customer_name": "dhanu",
+    "customer_contact": "31312312313123",
+    "product": "\"1\", saya akan mencocokkan dengan daftar produk yang tersedia.",
+    "original_query": "",
+    "status": "new"
+  },
+  {
+    "order_id": "ORD-1745567487",
+    "po_number": "PO-20250425-XFW0",
+    "timestamp": "2025-04-25T14:51:27.696051",
+    "customer_name": "dahnu",
+    "customer_contact": "125024010412",
+    "product": "ID Produk: OL169",
+    "original_query": "kawasaki ninja 250",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250425-XFW0.pdf"
+  },
+  {
+    "order_id": "ORD-1745568020",
+    "po_number": "PO-20250425-9O9Z",
+    "timestamp": "2025-04-25T15:00:20.051186",
+    "customer_name": "dhanu",
+    "customer_contact": "1223123131",
+    "product": "ID Produk: OL048",
+    "original_query": "oli honda beat",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250425-9O9Z.pdf"
+  },
+  {
+    "order_id": "ORD-1745820216",
+    "po_number": "PO-20250428-YKK0",
+    "timestamp": "2025-04-28T13:03:36.260750",
+    "customer_name": "Dhanu",
+    "customer_contact": "081381002020",
+    "product": "Oli Yamalube Matic 10W-40 (0.8L)",
+    "original_query": "apakah ada rekomendasi oli untuk nmax",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250428-YKK0.pdf"
+  },
+  {
+    "order_id": "ORD-1745820517",
+    "po_number": "PO-20250428-R7GF",
+    "timestamp": "2025-04-28T13:08:37.574150",
+    "customer_name": "ojan walid",
+    "customer_contact": "08123131231231",
+    "product": "Oli Pertamina Enduro 4T 20W-40 (4L)",
+    "original_query": "berikan rekomendasi oli motor honda beat",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250428-R7GF.pdf"
+  },
+  {
+    "order_id": "ORD-1745825139",
+    "po_number": "PO-20250428-ZQM5",
+    "timestamp": "2025-04-28T14:25:39.715698",
+    "customer_name": "dhanu",
+    "customer_contact": "0814131231",
+    "product": "Unknown",
+    "original_query": "",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250428-ZQM5.pdf"
+  },
+  {
+    "order_id": "ORD-1745825764",
+    "po_number": "PO-20250428-O5VX",
+    "timestamp": "2025-04-28T14:36:04.750885",
+    "customer_name": "ojan walid",
+    "customer_contact": "12123131",
+    "product": "Oli Shell Advance AX7 10W-40 (0.8L)",
+    "original_query": "",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250428-O5VX.pdf"
+  },
+  {
+    "order_id": "ORD-1745826713",
+    "po_number": "PO-20250428-DG3Q",
+    "timestamp": "2025-04-28T14:51:53.905841",
+    "customer_name": "ojan",
+    "customer_contact": "085156978250",
+    "product": "Oli Shell Advance AX7 10W-40 (0.8L)",
+    "original_query": "",
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250428-DG3Q.pdf"
+  }
+]
