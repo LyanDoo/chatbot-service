@@ -2,3 +2,6 @@
 2025-04-29 15:36:26,206 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: sentence-transformers/paraphrase-multilingual-mpnet-base-v2
 2025-04-29 15:36:33,905 - milvus_search - INFO - Connected to Milvus and collection loaded
 2025-04-29 15:38:17,248 - milvus_search - INFO - Milvus connection closed
+2025-04-30 13:48:57,475 - sentence_transformers.SentenceTransformer - INFO - Use pytorch device_name: cuda:0
+2025-04-30 13:48:57,476 - sentence_transformers.SentenceTransformer - INFO - Load pretrained SentenceTransformer: intfloat/multilingual-e5-base
+2025-04-30 13:49:17,372 - milvus_search - ERROR - Failed to connect to Milvus: <MilvusException: (code=2, message=Fail connecting to server on localhost:19530, illegal connection params or server unavailable)>
