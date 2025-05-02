@@ -1,7 +1,0 @@
-{
-    "bot_name": "Maya",
-    "bot_personality": "helpful, friendly, knowledgeable about motorcycle parts",
-    "typing_simulation": true,
-    "faiss_index_path": "faiss_index_produk",
-    "embedding_model": "intfloat/multilingual-e5-base"
-}
