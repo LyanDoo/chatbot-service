@@ -111,5 +111,113 @@
     "total": 1029600.0,
     "status": "new",
     "invoice_path": "invoices/Invoice_PO-20250430-CK7J.pdf"
+  },
+  {
+    "order_id": "ORD-1746154279",
+    "po_number": "PO-20250502-42WS",
+    "timestamp": "2025-05-02T09:51:19.092588",
+    "customer_name": "Valen",
+    "customer_email": "",
+    "customer_contact": "082114988007",
+    "items": [
+      {
+        "product": "Oli AHM Cushion Oil (0.15L)",
+        "quantity": 3,
+        "unit_price": 28000.0,
+        "line_total": 84000.0
+      }
+    ],
+    "subtotal": 84000.0,
+    "tax": 8400.0,
+    "total": 92400.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-42WS.pdf"
+  },
+  {
+    "order_id": "ORD-1746155980",
+    "po_number": "PO-20250502-U2M9",
+    "timestamp": "2025-05-02T10:19:40.166195",
+    "customer_name": "valen",
+    "customer_email": "",
+    "customer_contact": "08211498800000033",
+    "items": [
+      {
+        "product": "Oli Pertamina Fastron 10W-40 (1L)",
+        "quantity": 1,
+        "unit_price": 100000.0,
+        "line_total": 100000.0
+      },
+      {
+        "product": "Oli AHM Fork Oil 10W (1L)",
+        "quantity": 2,
+        "unit_price": 130000.0,
+        "line_total": 260000.0
+      },
+      {
+        "product": "Oli Shell Advance Racing M (1L)",
+        "quantity": 3,
+        "unit_price": 95000.0,
+        "line_total": 285000.0
+      }
+    ],
+    "subtotal": 645000.0,
+    "tax": 64500.0,
+    "total": 709500.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-U2M9.pdf"
+  },
+  {
+    "order_id": "ORD-1746157865",
+    "po_number": "PO-20250502-VA8R",
+    "timestamp": "2025-05-02T10:51:05.658734",
+    "customer_name": "valen",
+    "customer_email": "",
+    "customer_contact": "0129340981243",
+    "items": [
+      {
+        "product": "Oli Pertamina Fastron 10W-40 (1L)",
+        "quantity": 1,
+        "unit_price": 100000.0,
+        "line_total": 100000.0
+      },
+      {
+        "product": "Oli AHM Cushion Oil (0.15L)",
+        "quantity": 2,
+        "unit_price": 28000.0,
+        "line_total": 56000.0
+      },
+      {
+        "product": "Oli Shell Advance Ultra 2T (1L)",
+        "quantity": 3,
+        "unit_price": 85000.0,
+        "line_total": 255000.0
+      }
+    ],
+    "subtotal": 411000.0,
+    "tax": 41100.0,
+    "total": 452100.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-VA8R.pdf"
+  },
+  {
+    "order_id": "ORD-1746157890",
+    "po_number": "PO-20250502-YGB0",
+    "timestamp": "2025-05-02T10:51:30.921281",
+    "customer_name": "valen",
+    "customer_email": "",
+    "customer_contact": "12341234",
+    "items": [
+      {
+        "product": "Oli AHM Cushion Oil (0.15L)",
+        "quantity": 2,
+        "unit_price": 28000.0,
+        "line_total": 56000.0
+      }
+    ],
+    "subtotal": 56000.0,
+    "tax": 5600.0,
+    "total": 61600.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-YGB0.pdf"
   }
 ]
