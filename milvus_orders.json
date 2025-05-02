@@ -31,5 +31,38 @@
     "total": 452100.0,
     "status": "new",
     "invoice_path": "invoices/Invoice_PO-20250502-0VMM.pdf"
+  },
+  {
+    "order_id": "ORD-1746177167",
+    "po_number": "PO-20250502-M6OV",
+    "timestamp": "2025-05-02T16:12:47.835241",
+    "customer_name": "dhanu",
+    "customer_email": "dhanu",
+    "customer_contact": "dhanu",
+    "items": [
+      {
+        "product": "Oli Pertamina Fastron 10W-40 (1L)",
+        "quantity": 1,
+        "unit_price": 100000.0,
+        "line_total": 100000.0
+      },
+      {
+        "product": "Oli AHM MPX1 10W-30 (1L)",
+        "quantity": 2,
+        "unit_price": 65000.0,
+        "line_total": 130000.0
+      },
+      {
+        "product": "Oli Shell Advance AX7 10W-40 (1L)",
+        "quantity": 3,
+        "unit_price": 90000.0,
+        "line_total": 270000.0
+      }
+    ],
+    "subtotal": 500000.0,
+    "tax": 50000.0,
+    "total": 550000.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-M6OV.pdf"
   }
 ]
