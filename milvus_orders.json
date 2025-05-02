@@ -64,5 +64,38 @@
     "total": 550000.0,
     "status": "new",
     "invoice_path": "invoices/Invoice_PO-20250502-M6OV.pdf"
+  },
+  {
+    "order_id": "ORD-1746180388",
+    "po_number": "PO-20250502-QOL1",
+    "timestamp": "2025-05-02T17:06:28.998641",
+    "customer_name": "walid",
+    "customer_email": "",
+    "customer_contact": "085156978250",
+    "items": [
+      {
+        "product": "Oli Shell Advance AX7 10W-40 (1L)",
+        "quantity": 1,
+        "unit_price": 90000.0,
+        "line_total": 90000.0
+      },
+      {
+        "product": "Oli AHM MPX2 10W-30 (1L)",
+        "quantity": 20,
+        "unit_price": 75000.0,
+        "line_total": 1500000.0
+      },
+      {
+        "product": "Oli Yamalube Sport 10W-40 (1L)",
+        "quantity": 5,
+        "unit_price": 80000.0,
+        "line_total": 400000.0
+      }
+    ],
+    "subtotal": 1990000.0,
+    "tax": 199000.0,
+    "total": 2189000.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-QOL1.pdf"
   }
 ]
