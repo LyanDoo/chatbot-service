@@ -27,8 +27,8 @@
 1. **Clone the repository**
 
 ```bash
-git clone https://github.com/yourusername/milvus-product-search.git
-cd milvus-product-search
+git clone https://github.com/MyGIT-Developer/chatbot_ai.git
+cd chatbot_ai
 ```
 
 2. **Set up Python environment**
