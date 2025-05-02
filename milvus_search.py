@@ -1,32 +1,23 @@
-from pymilvus import Collection, connections
-from sentence_transformers import SentenceTransformer
 import logging
 import json
 import os
 import random
 import string
 from datetime import datetime
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from decimal import Decimal
 from typing import List, Dict, Optional
-import requests
 import time
+from sentence_transformers import SentenceTransformer
+from pymilvus import connections, Collection
 from invoice_generator import InvoiceGenerator
+from ai_assistant import AIAssistant  # Add this import
 
 # Constants
 INVOICE_DIR = "invoices"
 ORDER_DB_PATH = "milvus_orders.json"
 TAX_RATE = Decimal('0.10')  # 10% tax rate
 
-# Add these constants at the top
-OPENROUTER_API_KEY = os.environ.get(
-    "OPENROUTER_API_KEY",
-    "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"
-)
+# Remove OPENROUTER_API_KEY as it's moved to ai_assistant.py
 
 # Add state constants
 STATE_INITIAL = "initial"
@@ -65,46 +56,7 @@ class MilvusSearch:
         self.conversation_history = []
         self.last_recommendations = []
         self.invoice_generator = InvoiceGenerator(INVOICE_DIR)
-
-    def call_openrouter_with_retry(
-        self,
-        model: str,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.3,
-        max_retries: int = 3
-    ) -> str:
-        """Call OpenRouter API with retry mechanism"""
-        retries = 0
-        while retries < max_retries:
-            try:
-                res = requests.post(
-                    url="https://openrouter.ai/api/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                        "Content-Type": "application/json",
-                        "HTTP-Referer": "https://yourdomain.com",
-                        "X-Title": "Chatbot Spare Parts",
-                    },
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "temperature": temperature,
-                    },
-                    timeout=30
-                )
-
-                if res.status_code == 200:
-                    return res.json()["choices"][0]["message"]["content"]
-                else:
-                    logger.error(f"API Error: {res.status_code} - {res.text}")
-                    retries += 1
-                    time.sleep(1)
-            except Exception as e:
-                logger.error(f"Error calling API: {e}")
-                retries += 1
-                time.sleep(1)
-
-        return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
+        self.ai_assistant = AIAssistant()  # Add AI assistant instance
 
     def generate_po_number(self):
         """Generate a unique Purchase Order number"""
@@ -542,71 +494,14 @@ class MilvusSearch:
                 print("Order cancelled")
 
     def get_oil_recommendation(self, vehicle_info: str) -> str:
-        """Get oil recommendations using OpenRouter AI"""
-        try:
-            recommendation_prompt = [
-                {
-                    "role": "system",
-                    "content": """
-                    Kamu adalah ahli oli motor dengan pengetahuan mendalam.
-                    Berikan 3 rekomendasi oli yang paling cocok berdasarkan:
-                    - Spesifikasi mesin
-                    - Jenis penggunaan (harian/sport)
-                    - Kondisi cuaca Indonesia
-                    - Ketersediaan di pasaran
-
-                    Format output harus:
-                    1. [Merek] [Tipe] [SAE Grade]
-                    2. [Merek] [Tipe] [SAE Grade]
-                    3. [Merek] [Tipe] [SAE Grade]
-
-                    Tanpa penjelasan tambahan.
-                    """
-                },
-                {
-                    "role": "user",
-                    "content": f"Rekomendasi oli terbaik untuk {vehicle_info}"
-                }
-            ]
-
-            # Get AI recommendations
-            llm_response = self.call_openrouter_with_retry(
-                "meta-llama/llama-4-scout:free",
-                recommendation_prompt
-            )
-
-            # Parse recommendations and search products
-            products = []
-            for line in llm_response.split('\n'):
-                if line.strip() and line[0].isdigit():
-                    # Extract oil name and search
-                    oil_spec = line.split('.')[1].strip()
-                    results = self.search(oil_spec)
-                    if results:
-                        products.append(results[0])
-
-            # Format response with recommendations and available products
-            response = [f"🏍️ Rekomendasi oli untuk {vehicle_info}:\n"]
-
-            if products:
-                for i, product in enumerate(products, 1):
-                    response.extend([
-                        f"{i}. {product['nama_barang']}",
-                        f"   💰 Harga: Rp{product['harga']:,}",
-                        ""
-                    ])
-                response.append("Ketik nomor produk untuk pesan.")
-                self.last_recommendations = products
-                self.state = STATE_RECOMMENDATION
-            else:
-                response.append("❌ Maaf, produk tidak ditemukan.")
-                self.state = STATE_INITIAL
-
-            return "\n".join(response)
-
-        except Exception as e:
-            logger.error(f"Error getting recommendations: {e}")
-            return "Maaf, terjadi kesalahan dalam memberikan rekomendasi."
+        """Get oil recommendations using AI Assistant"""
+        response, products = self.ai_assistant.get_oil_recommendation(vehicle_info, self.search)
+        if products:
+            self.last_recommendations = products
+            self.state = STATE_RECOMMENDATION
+        else:
+            self.state = STATE_INITIAL
+        return response
 
     def process_input(self, user_input: str) -> str:
         """Process user input based on current state"""

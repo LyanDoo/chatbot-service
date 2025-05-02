@@ -97,5 +97,32 @@
     "total": 2189000.0,
     "status": "new",
     "invoice_path": "invoices/Invoice_PO-20250502-QOL1.pdf"
+  },
+  {
+    "order_id": "ORD-1746202952",
+    "po_number": "PO-20250502-HACR",
+    "timestamp": "2025-05-02T23:22:32.422235",
+    "customer_name": "dhanu",
+    "customer_email": "dhanuwardhan",
+    "customer_contact": "dahdahd",
+    "items": [
+      {
+        "product": "Oli Shell Advance AX5 10W-30 (1L)",
+        "quantity": 1,
+        "unit_price": 82000.0,
+        "line_total": 82000.0
+      },
+      {
+        "product": "Oli Shell Advance AX7 10W-40 (1L)",
+        "quantity": 20,
+        "unit_price": 90000.0,
+        "line_total": 1800000.0
+      }
+    ],
+    "subtotal": 1882000.0,
+    "tax": 188200.0,
+    "total": 2070200.0,
+    "status": "new",
+    "invoice_path": "invoices/Invoice_PO-20250502-HACR.pdf"
   }
 ]
