@@ -9,8 +9,15 @@ from typing import List, Dict, Optional
 import time
 from sentence_transformers import SentenceTransformer
 from pymilvus import connections, Collection
-from invoice_generator import InvoiceGenerator
-from ai_assistant import AIAssistant  # Add this import
+import sys
+import os
+
+# Add parent directory to Python path
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Update imports
+from orders.invoice_generator import InvoiceGenerator
+from core.ai_assistant import AIAssistant
 
 # Constants
 INVOICE_DIR = "invoices"
@@ -281,18 +288,12 @@ class MilvusSearch:
         return order_items
 
 
-    def display_results(self, results: list):
-        """Display search results in a simplified format"""
-        if not results:
-            print("\n🤖 Bot: Maaf, produk tidak ditemukan.")
-            return
-
-        print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:")
-
+    def display_results(self, results: List[Dict]) -> None:
+        """Display search results in a formatted way"""
+        print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:\n")
         for i, result in enumerate(results, 1):
-            print(f"\n{i}. {result['nama_barang']}")
-
-        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja ya (atau 'no' kalau gak jadi)")
+            print(f"{i}. {result['nama_barang']}\n")
+        # Remove the duplicate prompt - it will be handled in main()
 
     def close(self):
         """Close Milvus connection"""
@@ -572,22 +573,8 @@ def main():
                 print("\n🤖 Bot: Oke, makasih ya udah mampir! Sampai ketemu lagi 👋")
                 break
 
-            # MULTILINE → BULK ORDER
-            if len(lines) > 1:
-                multiline_input = "\n".join(lines)
-                print("\n🤖 Bot: Bentar ya, aku proses semua permintaanmu dulu...")
-                order_items = searcher.process_bulk_order_input(multiline_input)
-
-                if order_items:
-                    # Final confirmation & order process
-                    print("\n🤖 Bot: Semua produk sudah diproses. Yuk lanjut ke detail pemesanan.")
-                    searcher.handle_order_flow(order_items=order_items)
-
-                else:
-                    print("❌ Tidak ada item valid untuk diproses.")
-
             # SINGLE LINE → RECOMMENDATION / NORMAL SEARCH
-            else:
+            if len(lines) == 1:
                 query = lines[0]
                 is_recommendation = any(keyword in query.lower() for keyword in ["rekomendasi", "recommend", "saran"])
                 is_general_oil = query.lower() == "oli" or query.lower() == "oli motor"
@@ -610,23 +597,37 @@ def main():
                     results = searcher.search(query)
 
                     if results:
-                        print("\n🤖 Bot: Nah, ini nih yang aku temuin:")
                         searcher.display_results(results)
-
-                        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja (atau 'no' kalau gak jadi)")
+                        print("🤖 Bot: Mau beli yang mana? Ketik nomornya aja ya (atau 'no' kalau gak jadi)")
                         print("👤 You: ", end="")
                         choice = input().strip()
+                        if choice.lower() == 'no':
+                            print("\n🤖 Bot: Oke, gak jadi ya. Ada yang bisa aku bantu lagi?")
+                            continue
                         if choice.isdigit() and 1 <= int(choice) <= len(results):
                             selected_product = results[int(choice)-1]
-                            print("\n🤖 Bot: Sip! Mau pesan berapa nih?")
+                            print("\n🤖 Bot: Sip! Mau pesan berapa?")
                             searcher.handle_order_flow(selected_product=selected_product)
                     else:
                         print("\n🤖 Bot: Waduh, maaf nih kayaknya stok yang dicari lagi kosong 😅")
                         print("         Coba ketik 'rekomendasi oli' deh, nanti aku kasih saran yang bagus! 💡")
 
+            # MULTILINE → BULK ORDER
+            else:
+                multiline_input = "\n".join(lines)
+                print("\n🤖 Bot: Bentar ya, aku proses semua permintaanmu dulu...")
+                order_items = searcher.process_bulk_order_input(multiline_input)
+
+                if order_items:
+                    print("\n🤖 Bot: Semua produk sudah diproses. Yuk lanjut ke detail pemesanan.")
+                    searcher.handle_order_flow(order_items=order_items)
+                else:
+                    print("❌ Tidak ada item valid untuk diproses.")
+
     finally:
         searcher.close()
         print("\n👋 Terima kasih telah menggunakan layanan kami!")
+
 
 if __name__ == "__main__":
     main()

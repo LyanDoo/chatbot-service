@@ -1,128 +1,23 @@
 [
   {
-    "order_id": "ORD-1746159000",
-    "po_number": "PO-20250502-0VMM",
-    "timestamp": "2025-05-02T11:10:00.945643",
-    "customer_name": "valen",
-    "customer_email": "",
-    "customer_contact": "1234",
-    "items": [
-      {
-        "product": "Oli Pertamina Fastron 10W-40 (1L)",
-        "quantity": 1,
-        "unit_price": 100000.0,
-        "line_total": 100000.0
-      },
-      {
-        "product": "Oli AHM Cushion Oil (0.15L)",
-        "quantity": 2,
-        "unit_price": 28000.0,
-        "line_total": 56000.0
-      },
-      {
-        "product": "Oli Shell Advance Ultra 2T (1L)",
-        "quantity": 3,
-        "unit_price": 85000.0,
-        "line_total": 255000.0
-      }
-    ],
-    "subtotal": 411000.0,
-    "tax": 41100.0,
-    "total": 452100.0,
-    "status": "new",
-    "invoice_path": "invoices/Invoice_PO-20250502-0VMM.pdf"
-  },
-  {
-    "order_id": "ORD-1746177167",
-    "po_number": "PO-20250502-M6OV",
-    "timestamp": "2025-05-02T16:12:47.835241",
-    "customer_name": "dhanu",
-    "customer_email": "dhanu",
-    "customer_contact": "dhanu",
-    "items": [
-      {
-        "product": "Oli Pertamina Fastron 10W-40 (1L)",
-        "quantity": 1,
-        "unit_price": 100000.0,
-        "line_total": 100000.0
-      },
-      {
-        "product": "Oli AHM MPX1 10W-30 (1L)",
-        "quantity": 2,
-        "unit_price": 65000.0,
-        "line_total": 130000.0
-      },
-      {
-        "product": "Oli Shell Advance AX7 10W-40 (1L)",
-        "quantity": 3,
-        "unit_price": 90000.0,
-        "line_total": 270000.0
-      }
-    ],
-    "subtotal": 500000.0,
-    "tax": 50000.0,
-    "total": 550000.0,
-    "status": "new",
-    "invoice_path": "invoices/Invoice_PO-20250502-M6OV.pdf"
-  },
-  {
-    "order_id": "ORD-1746180388",
-    "po_number": "PO-20250502-QOL1",
-    "timestamp": "2025-05-02T17:06:28.998641",
-    "customer_name": "walid",
-    "customer_email": "",
-    "customer_contact": "085156978250",
+    "order_id": "ORD-1746208668",
+    "po_number": "PO-20250503-3KBQ",
+    "timestamp": "2025-05-03T00:57:48.600868",
+    "customer_name": "no",
+    "customer_email": "no",
+    "customer_contact": "no",
     "items": [
       {
         "product": "Oli Shell Advance AX7 10W-40 (1L)",
         "quantity": 1,
         "unit_price": 90000.0,
         "line_total": 90000.0
-      },
-      {
-        "product": "Oli AHM MPX2 10W-30 (1L)",
-        "quantity": 20,
-        "unit_price": 75000.0,
-        "line_total": 1500000.0
-      },
-      {
-        "product": "Oli Yamalube Sport 10W-40 (1L)",
-        "quantity": 5,
-        "unit_price": 80000.0,
-        "line_total": 400000.0
       }
     ],
-    "subtotal": 1990000.0,
-    "tax": 199000.0,
-    "total": 2189000.0,
+    "subtotal": 90000.0,
+    "tax": 9000.0,
+    "total": 99000.0,
     "status": "new",
-    "invoice_path": "invoices/Invoice_PO-20250502-QOL1.pdf"
-  },
-  {
-    "order_id": "ORD-1746202952",
-    "po_number": "PO-20250502-HACR",
-    "timestamp": "2025-05-02T23:22:32.422235",
-    "customer_name": "dhanu",
-    "customer_email": "dhanuwardhan",
-    "customer_contact": "dahdahd",
-    "items": [
-      {
-        "product": "Oli Shell Advance AX5 10W-30 (1L)",
-        "quantity": 1,
-        "unit_price": 82000.0,
-        "line_total": 82000.0
-      },
-      {
-        "product": "Oli Shell Advance AX7 10W-40 (1L)",
-        "quantity": 20,
-        "unit_price": 90000.0,
-        "line_total": 1800000.0
-      }
-    ],
-    "subtotal": 1882000.0,
-    "tax": 188200.0,
-    "total": 2070200.0,
-    "status": "new",
-    "invoice_path": "invoices/Invoice_PO-20250502-HACR.pdf"
+    "invoice_path": "invoices/invoice_ORD-1746208668.pdf"
   }
 ]
