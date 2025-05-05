@@ -1,32 +1,30 @@
-from pymilvus import Collection, connections
-from sentence_transformers import SentenceTransformer
 import logging
 import json
 import os
 import random
 import string
 from datetime import datetime
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from decimal import Decimal
 from typing import List, Dict, Optional
-import requests
 import time
-from invoice_generator import InvoiceGenerator
+from sentence_transformers import SentenceTransformer
+from pymilvus import connections, Collection
+import sys
+import os
+
+# Add parent directory to Python path
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# Update imports
+from orders.invoice_generator import InvoiceGenerator
+from core.ai_assistant import AIAssistant
 
 # Constants
 INVOICE_DIR = "invoices"
 ORDER_DB_PATH = "milvus_orders.json"
 TAX_RATE = Decimal('0.10')  # 10% tax rate
 
-# Add these constants at the top
-OPENROUTER_API_KEY = os.environ.get(
-    "OPENROUTER_API_KEY",
-    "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"
-)
+# Remove OPENROUTER_API_KEY as it's moved to ai_assistant.py
 
 # Add state constants
 STATE_INITIAL = "initial"
@@ -65,46 +63,7 @@ class MilvusSearch:
         self.conversation_history = []
         self.last_recommendations = []
         self.invoice_generator = InvoiceGenerator(INVOICE_DIR)
-
-    def call_openrouter_with_retry(
-        self,
-        model: str,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.3,
-        max_retries: int = 3
-    ) -> str:
-        """Call OpenRouter API with retry mechanism"""
-        retries = 0
-        while retries < max_retries:
-            try:
-                res = requests.post(
-                    url="https://openrouter.ai/api/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                        "Content-Type": "application/json",
-                        "HTTP-Referer": "https://yourdomain.com",
-                        "X-Title": "Chatbot Spare Parts",
-                    },
-                    json={
-                        "model": model,
-                        "messages": messages,
-                        "temperature": temperature,
-                    },
-                    timeout=30
-                )
-
-                if res.status_code == 200:
-                    return res.json()["choices"][0]["message"]["content"]
-                else:
-                    logger.error(f"API Error: {res.status_code} - {res.text}")
-                    retries += 1
-                    time.sleep(1)
-            except Exception as e:
-                logger.error(f"Error calling API: {e}")
-                retries += 1
-                time.sleep(1)
-
-        return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
+        self.ai_assistant = AIAssistant()  # Add AI assistant instance
 
     def generate_po_number(self):
         """Generate a unique Purchase Order number"""
@@ -329,18 +288,12 @@ class MilvusSearch:
         return order_items
 
 
-    def display_results(self, results: list):
-        """Display search results in a simplified format"""
-        if not results:
-            print("\n🤖 Bot: Maaf, produk tidak ditemukan.")
-            return
-
-        print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:")
-
+    def display_results(self, results: List[Dict]) -> None:
+        """Display search results in a formatted way"""
+        print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:\n")
         for i, result in enumerate(results, 1):
-            print(f"\n{i}. {result['nama_barang']}")
-
-        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja ya (atau 'no' kalau gak jadi)")
+            print(f"{i}. {result['nama_barang']}\n")
+        # Remove the duplicate prompt - it will be handled in main()
 
     def close(self):
         """Close Milvus connection"""
@@ -542,71 +495,14 @@ class MilvusSearch:
                 print("Order cancelled")
 
     def get_oil_recommendation(self, vehicle_info: str) -> str:
-        """Get oil recommendations using OpenRouter AI"""
-        try:
-            recommendation_prompt = [
-                {
-                    "role": "system",
-                    "content": """
-                    Kamu adalah ahli oli motor dengan pengetahuan mendalam.
-                    Berikan 3 rekomendasi oli yang paling cocok berdasarkan:
-                    - Spesifikasi mesin
-                    - Jenis penggunaan (harian/sport)
-                    - Kondisi cuaca Indonesia
-                    - Ketersediaan di pasaran
-
-                    Format output harus:
-                    1. [Merek] [Tipe] [SAE Grade]
-                    2. [Merek] [Tipe] [SAE Grade]
-                    3. [Merek] [Tipe] [SAE Grade]
-
-                    Tanpa penjelasan tambahan.
-                    """
-                },
-                {
-                    "role": "user",
-                    "content": f"Rekomendasi oli terbaik untuk {vehicle_info}"
-                }
-            ]
-
-            # Get AI recommendations
-            llm_response = self.call_openrouter_with_retry(
-                "meta-llama/llama-4-scout:free",
-                recommendation_prompt
-            )
-
-            # Parse recommendations and search products
-            products = []
-            for line in llm_response.split('\n'):
-                if line.strip() and line[0].isdigit():
-                    # Extract oil name and search
-                    oil_spec = line.split('.')[1].strip()
-                    results = self.search(oil_spec)
-                    if results:
-                        products.append(results[0])
-
-            # Format response with recommendations and available products
-            response = [f"🏍️ Rekomendasi oli untuk {vehicle_info}:\n"]
-
-            if products:
-                for i, product in enumerate(products, 1):
-                    response.extend([
-                        f"{i}. {product['nama_barang']}",
-                        f"   💰 Harga: Rp{product['harga']:,}",
-                        ""
-                    ])
-                response.append("Ketik nomor produk untuk pesan.")
-                self.last_recommendations = products
-                self.state = STATE_RECOMMENDATION
-            else:
-                response.append("❌ Maaf, produk tidak ditemukan.")
-                self.state = STATE_INITIAL
-
-            return "\n".join(response)
-
-        except Exception as e:
-            logger.error(f"Error getting recommendations: {e}")
-            return "Maaf, terjadi kesalahan dalam memberikan rekomendasi."
+        """Get oil recommendations using AI Assistant"""
+        response, products = self.ai_assistant.get_oil_recommendation(vehicle_info, self.search)
+        if products:
+            self.last_recommendations = products
+            self.state = STATE_RECOMMENDATION
+        else:
+            self.state = STATE_INITIAL
+        return response
 
     def process_input(self, user_input: str) -> str:
         """Process user input based on current state"""
@@ -677,22 +573,8 @@ def main():
                 print("\n🤖 Bot: Oke, makasih ya udah mampir! Sampai ketemu lagi 👋")
                 break
 
-            # MULTILINE → BULK ORDER
-            if len(lines) > 1:
-                multiline_input = "\n".join(lines)
-                print("\n🤖 Bot: Bentar ya, aku proses semua permintaanmu dulu...")
-                order_items = searcher.process_bulk_order_input(multiline_input)
-
-                if order_items:
-                    # Final confirmation & order process
-                    print("\n🤖 Bot: Semua produk sudah diproses. Yuk lanjut ke detail pemesanan.")
-                    searcher.handle_order_flow(order_items=order_items)
-
-                else:
-                    print("❌ Tidak ada item valid untuk diproses.")
-
             # SINGLE LINE → RECOMMENDATION / NORMAL SEARCH
-            else:
+            if len(lines) == 1:
                 query = lines[0]
                 is_recommendation = any(keyword in query.lower() for keyword in ["rekomendasi", "recommend", "saran"])
                 is_general_oil = query.lower() == "oli" or query.lower() == "oli motor"
@@ -715,23 +597,37 @@ def main():
                     results = searcher.search(query)
 
                     if results:
-                        print("\n🤖 Bot: Nah, ini nih yang aku temuin:")
                         searcher.display_results(results)
-
-                        print("\n🤖 Bot: Mau beli yang mana? Ketik nomornya aja (atau 'no' kalau gak jadi)")
+                        print("🤖 Bot: Mau beli yang mana? Ketik nomornya aja ya (atau 'no' kalau gak jadi)")
                         print("👤 You: ", end="")
                         choice = input().strip()
+                        if choice.lower() == 'no':
+                            print("\n🤖 Bot: Oke, gak jadi ya. Ada yang bisa aku bantu lagi?")
+                            continue
                         if choice.isdigit() and 1 <= int(choice) <= len(results):
                             selected_product = results[int(choice)-1]
-                            print("\n🤖 Bot: Sip! Mau pesan berapa nih?")
+                            print("\n🤖 Bot: Sip! Mau pesan berapa?")
                             searcher.handle_order_flow(selected_product=selected_product)
                     else:
                         print("\n🤖 Bot: Waduh, maaf nih kayaknya stok yang dicari lagi kosong 😅")
                         print("         Coba ketik 'rekomendasi oli' deh, nanti aku kasih saran yang bagus! 💡")
 
+            # MULTILINE → BULK ORDER
+            else:
+                multiline_input = "\n".join(lines)
+                print("\n🤖 Bot: Bentar ya, aku proses semua permintaanmu dulu...")
+                order_items = searcher.process_bulk_order_input(multiline_input)
+
+                if order_items:
+                    print("\n🤖 Bot: Semua produk sudah diproses. Yuk lanjut ke detail pemesanan.")
+                    searcher.handle_order_flow(order_items=order_items)
+                else:
+                    print("❌ Tidak ada item valid untuk diproses.")
+
     finally:
         searcher.close()
         print("\n👋 Terima kasih telah menggunakan layanan kami!")
+
 
 if __name__ == "__main__":
     main()

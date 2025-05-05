@@ -40,7 +40,7 @@ collection.create_index(field_name="embedding", index_params=index_params)
 
 # Step 5: Read CSV and encode
 print("📄 Reading CSV...")
-df = pd.read_csv("data_oli.csv")
+df = pd.read_csv("/opt/live/AI/chatbot-ai/data/data_oli.csv")  # absolute path
 df.columns = df.columns.str.strip()
 
 print("📦 Loading embedding model...")
