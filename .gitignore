@@ -24,6 +24,7 @@ wheels/
 milvus_env/
 venv/
 ENV/
+.env
 
 # Logs
 *.log
@@ -31,6 +32,7 @@ search.log
 
 # Milvus
 milvus/
+milvus_orders.json
 
 # IDE
 .vscode/

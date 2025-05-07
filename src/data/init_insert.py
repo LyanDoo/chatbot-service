@@ -16,9 +16,9 @@ df.columns = ['kode', 'nama_barang', 'stok', 'harga', 'satuan', 'kategori']
 
 # Connect to your PostgreSQL database
 conn = psycopg2.connect(
-    dbname="whatsapp_bot_dev",
+    dbname="",
     user="postgres",
-    password="Ayamgoreng1",     # <--- CHANGE THIS
+    password="",     # <--- CHANGE THIS
     host="localhost",             # or your DB host
     port="5432"                   # default PostgreSQL port
 )
