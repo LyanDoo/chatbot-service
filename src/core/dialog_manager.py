@@ -39,8 +39,30 @@ def handle_user_input(sender: str, text: str):
                 }
             send_whatsapp_message(sender, msg)
         else:
-            parsed_items = searcher.parse_bulk_input(text)
-            if parsed_items:
+            parsed_items, leftover_lines = searcher.parse_bulk_input(text)
+            if leftover_lines:
+                next_query = leftover_lines.pop(0)
+                results = searcher.search(next_query)
+                if results:
+                    msg = f"🔍 *Hasil pencarian untuk \"{next_query}\"*:\n\n"
+                    for i, r in enumerate(results):
+                        msg += f"{i+1}. {r['nama_barang']}\n"
+                    msg += "\n📩 Ketik nomor pilihan produk:"
+                    user_state[sender] = {
+                        "state": STATE_DIRECT_SEARCH,
+                        "data": {
+                            "search_results": results,
+                            "query": next_query,
+                            "pending_lines": leftover_lines,
+                            "parsed_items": parsed_items,
+                            "order_items": []
+                        }
+                    }
+                    send_whatsapp_message(sender, msg)
+                else:
+                    send_whatsapp_message(sender, f"❌ Tidak ada produk ditemukan untuk: {next_query}")
+                    handle_user_input(sender, "__next__")
+            elif parsed_items:
                 user_state[sender] = {
                     "state": STATE_UNCERTAIN_ITEM,
                     "data": {
@@ -51,7 +73,23 @@ def handle_user_input(sender: str, text: str):
                 }
                 handle_user_input(sender, "__next__")
             else:
-                send_whatsapp_message(sender, "⚠️ Format tidak dikenali. Coba contoh: `2 oli ahm`")
+                send_whatsapp_message(sender, f"❌ Format salah. Mohon ketik ulang.")
+                # results = searcher.search(text)
+                # if results:
+                #     msg = f"🔍 *Hasil pencarian untuk \"{text}\"*:\n\n"
+                #     for i, r in enumerate(results):
+                #         msg += f"{i+1}. {r['nama_barang']}\n"
+                #     msg += "\n 📩Ketik nomor pilihan produk:"
+                #     user_state[sender] = {
+                #         "state": STATE_DIRECT_SEARCH,
+                #         "data": {
+                #             "search_results": results,
+                #             "query": text
+                #         }
+                #     }
+                #     send_whatsapp_message(sender, msg)
+                # else:
+                #     send_whatsapp_message(sender, f"❌ Tidak ada produk ditemukan untuk: {text}")
 
     elif current_state == STATE_RECOMMENDATION:
         if text.isdigit():
@@ -66,6 +104,62 @@ def handle_user_input(sender: str, text: str):
                 send_whatsapp_message(sender, f"👍 Anda memilih: {selected['nama_barang']}. Berapa jumlahnya?")
                 return
         send_whatsapp_message(sender, "⚠️ Pilih nomor yang sesuai ya.")
+
+    elif current_state == STATE_DIRECT_SEARCH:
+        results = data.get("search_results", [])
+        if text.isdigit():
+            idx = int(text) - 1
+            if 0 <= idx < len(results):
+                selected = results[idx]
+                data["selected_product"] = selected
+                send_whatsapp_message(sender, f"👍 Anda memilih: {selected['nama_barang']}. Berapa jumlahnya?")
+                user_state[sender] = {"state": STATE_DIRECT_SEARCH_QTY, "data": data}
+            else:
+                send_whatsapp_message(sender, "⚠️ Nomor tidak sesuai.")
+        else:
+            send_whatsapp_message(sender, "⚠️ Ketik nomor pilihan yang valid.")
+
+    elif current_state == STATE_DIRECT_SEARCH_QTY:
+        if text.isdigit() and int(text) > 0:
+            qty = int(text)
+            selected = data["selected_product"]
+            data["order_items"].append(OrderItem(product=selected, quantity=qty))
+
+            if data["pending_lines"]:
+                next_query = data["pending_lines"].pop(0)
+                results = searcher.search(next_query)
+                if results:
+                    msg = f"🔍 *Hasil pencarian untuk \"{next_query}\"*:\n\n"
+                    for i, r in enumerate(results):
+                        msg += f"{i+1}. {r['nama_barang']}\n"
+                    msg += "\n📩 Ketik nomor pilihan produk:"
+                    user_state[sender] = {
+                        "state": STATE_DIRECT_SEARCH,
+                        "data": data | {"search_results": results, "query": next_query}
+                    }
+                    send_whatsapp_message(sender, msg)
+                else:
+                    handle_user_input(sender, "__next__")
+            elif data["parsed_items"]:
+                user_state[sender] = {
+                    "state": STATE_UNCERTAIN_ITEM,
+                    "data": {
+                        "pending_items": data["parsed_items"],
+                        "order_items": data["order_items"],
+                        "current_index": 0 
+                    }
+                }
+                handle_user_input(sender, "__next__")
+            else:
+                user_state[sender] = {
+                    "state": STATE_CUSTOMER_NAME,
+                    "data": {
+                        "order_items": data["order_items"]
+                    }
+                }
+                send_whatsapp_message(sender, "📩 Nama kamu?")
+        else:
+            send_whatsapp_message(sender, "❌ Masukkan jumlah yang valid ya.")
 
     elif current_state == STATE_COLLECT_DATA:
         if text.isdigit() and int(text) > 0:
@@ -93,10 +187,11 @@ def handle_user_input(sender: str, text: str):
             data["current_query"] = current["query"]
 
             if results:
-                send_whatsapp_message(sender, f"🔍 Pilihan untuk *{current['query']}*:")
+                message = f"🔍 *Pilihan untuk \"{current['query']}\"*:\n\n"
                 for i, r in enumerate(results):
-                    send_whatsapp_message(sender, f"{i+1}. {r['nama_barang']}")
-                send_whatsapp_message(sender, "📩 Ketik nomor pilihan (atau 'skip'):")
+                    message += f"{i+1}. {r['nama_barang']}\n"
+                message += "\n📩 Ketik nomor pilihan (atau 'skip'):"
+                send_whatsapp_message(sender, message)
             else:
                 send_whatsapp_message(sender, f"❌ Produk tidak ditemukan untuk: {current['query']}")
                 data["current_index"] += 1
@@ -125,13 +220,17 @@ def handle_user_input(sender: str, text: str):
             user_state[sender] = {"state": STATE_UNCERTAIN_ITEM, "data": data}
             handle_user_input(sender, "__next__")
         else:
-            user_state[sender] = {"state": STATE_CUSTOMER_NAME, "data": data}
-            send_whatsapp_message(sender, "📩 Nama Anda?")
+            if not data["order_items"]:
+                send_whatsapp_message(sender, "⚠️ Sepertinya kamu melewati semua pilihan produk.\n Yuk coba lagi masukkan produk yang ingin dipesan!")
+                user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+            else:
+                user_state[sender] = {"state": STATE_CUSTOMER_NAME, "data": data}
+                send_whatsapp_message(sender, "📩 Nama Kamu?")
 
     elif current_state == STATE_CUSTOMER_NAME:
         data["customer_name"] = text.strip()
         user_state[sender] = {"state": STATE_CUSTOMER_EMAIL, "data": data}
-        send_whatsapp_message(sender, "📧 Email kamu? (boleh kosongkan)")
+        send_whatsapp_message(sender, "📧 Email kamu?")
 
     elif current_state == STATE_CUSTOMER_EMAIL:
         data["customer_email"] = text.strip()

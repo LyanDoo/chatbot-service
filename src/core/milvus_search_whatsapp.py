@@ -5,7 +5,7 @@ import random
 import string
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Dict, Optional
+from typing import List, Dict, Tuple
 import time
 from sentence_transformers import SentenceTransformer
 from pymilvus import connections, Collection
@@ -236,22 +236,29 @@ class MilvusSearch:
             logger.error(f"Search failed: {e}")
             return []
 
-    def parse_bulk_input(self, multiline_input: str) -> List[Dict]:
-        """Parses bulk order input and returns query objects like : {"query": str, "qty": int}"""
+    def parse_bulk_input(self, multiline_input: str) -> Tuple[List[Dict], List[str]]:
+        """
+        Returns:
+            - parsed: [{"query": str, "qty": int}]
+            - leftovers: ["oli ahm", ...] (no qty)
+        """
 
         lines = multiline_input.strip().split('\n')
         parsed = []
+        leftovers = []
         for line in lines:
             parts = line.strip().split(maxsplit=1)
             if len(parts) != 2:
+                leftovers.append(line.strip())
                 continue
             try:
                 qty = int(parts[0])
                 query = parts[1].strip()
                 parsed.append({"query": query, "qty": qty})
             except ValueError:
-                continue
-        return parsed
+                # fallback: treat whole line as a query with unknown qty
+                leftovers.append(line.strip())
+        return parsed, leftovers
 
     def display_results(self, results: List[Dict]) -> None:
         """Display search results in a formatted way"""

@@ -1,4 +1,6 @@
 STATE_INITIAL = "initial"
+STATE_DIRECT_SEARCH = "direct_search"
+STATE_DIRECT_SEARCH_QTY = "direct_search_qty"
 STATE_RECOMMENDATION = "recommendation"
 STATE_UNCERTAIN_ITEM = "uncertain_item"
 STATE_QUANTITY = "quantity"
