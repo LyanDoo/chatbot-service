@@ -2,6 +2,7 @@ import logging
 import requests
 import time
 import os
+import json
 from typing import List, Dict
 
 logger = logging.getLogger("ai_assistant")
@@ -10,15 +11,45 @@ class AIAssistant:
     def __init__(self):
         self.api_key = os.environ.get(
             "OPENROUTER_API_KEY",
-            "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"
+            ""
         )
+        self.complete_prompt_task = [
+            {
+                'role': 'system',
+                'content': """
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Willis Motor".
+                                Willis Motor menjual berbagai macam oli motor.
+                                Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
+                                Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
+                                Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
+                                Ikuti sesuai arahan dan JANGAN menambah informasi lain apapun itu. 
+                                Jangan memasukan responmu ke dalam petik satu, dua atau apapun itu karna saya ingin langsung memproses hasilnya menggunakan program
+                                """
+            }
+        ]
+        self.complete_prompt_cs = [
+            {
+                'role': 'system',
+                'content': """
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Willis Motor".
+                                Kamu akan menjawab dengan menggunakan bahasa yang santai dan chill ala anak jaksel tapi tetap sopan.
+                                Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
+                                Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
+                                Produk kamu adalah oli motor dengan berbagai macam merek oli. 
+                                Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
+                                Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
+                                Setiap input prompt dimasukan di dalam tanda petik dua.
+                                Jangan memberikan informasi tambahan kecuali diperintahkan di dalam konteks
+                                """
+            }
+        ]
 
     def call_openrouter_with_retry(
         self,
         model: str,
         messages: List[Dict[str, str]],
         temperature: float = 0.3,
-        max_retries: int = 3
+        max_retries: int = 10
     ) -> str:
         """Call OpenRouter API with retry mechanism"""
         retries = 0
@@ -53,13 +84,38 @@ class AIAssistant:
 
         return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
 
-    def get_oil_recommendation(self, vehicle_info: str, search_callback) -> str:
+    def introduction(self):
+        self.complete_prompt_cs.append({
+            'role': 'user',
+            'content': """
+Tugasmu adalah berikan pengenalan, kurang lebih formatnya seperti dibawah. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun
+🤖 Bot: Halo! Selamat datang di toko oli kita ya! 👋
+Masukkan satu atau beberapa produk oli!
+Contoh:
+1 oli pertamina 1l
+2 oli ahm
+3 oli shell advance
+Ketik dan kirim sekarang ya!
+
+perlu diingat nama produk diatas hanya sebagai contoh penulisannya untuk memasukan produk oli
+"""
+        })
+        llm_intro = self.call_openrouter_with_retry(
+            "meta-llama/llama-4-scout:free",
+            self.complete_prompt_cs
+        )
+        self.complete_prompt_cs.append({
+            'role': 'assistant',
+            'content': llm_intro
+        })
+        return llm_intro
+
+    def get_oil_recommendation(self, vehicle_info: str, search_callback):
         """Get oil recommendations using OpenRouter AI"""
         try:
-            recommendation_prompt = [
-                {
-                    "role": "system",
-                    "content": """
+            self.complete_prompt_task.append({
+                    "role": "user",
+                    "content": f"""
                     Kamu adalah ahli oli motor dengan pengetahuan mendalam.
                     Berikan 3 rekomendasi oli yang paling cocok berdasarkan:
                     - Spesifikasi mesin
@@ -71,48 +127,159 @@ class AIAssistant:
                     1. [Merek] [Tipe] [SAE Grade]
                     2. [Merek] [Tipe] [SAE Grade]
                     3. [Merek] [Tipe] [SAE Grade]
-
+                    
                     Tanpa penjelasan tambahan.
+                    Berikut adalah promptnya
+                    'Rekomendasi oli terbaik untuk {vehicle_info}'
                     """
-                },
-                {
-                    "role": "user",
-                    "content": f"Rekomendasi oli terbaik untuk {vehicle_info}"
-                }
-            ]
+                })
 
             # Get AI recommendations
-            llm_response = self.call_openrouter_with_retry(
+            llm_response_task = self.call_openrouter_with_retry(
                 "meta-llama/llama-4-scout:free",
-                recommendation_prompt
+                self.complete_prompt_task
             )
-
+            # print('respon llm task: ', llm_response_task)
             # Parse recommendations and search products
             products = []
-            for line in llm_response.split('\n'):
+            for line in llm_response_task.split('\n'):
                 if line.strip() and line[0].isdigit():
                     # Extract oil name and search
                     oil_spec = line.split('.')[1].strip()
                     results = search_callback(oil_spec)
                     if results:
                         products.append(results[0])
-
-            # Format response with recommendations and available products
-            response = [f"🏍️ Rekomendasi oli untuk {vehicle_info}:\n"]
+            print('search results : ', products)
+            context = ""
+            for product in products:
+                context += "Nama barang: " + str(product['nama_barang']) + '\n'
+                context += "Harga: Rp" + str(product['harga']) + '\n'
+            print(context)
 
             if products:
-                for i, product in enumerate(products, 1):
-                    response.extend([
-                        f"{i}. {product['nama_barang']}",
-                        f"   💰 Harga: Rp{product['harga']:,}",
-                        ""
-                    ])
-                response.append("Ketik nomor produk untuk pesan.")
-                return "\n".join(response), products
+                prompt_cs_rekomendasi = f"""
+Tugasmu adalah memberikan rekomendasi berdasarkan konteks data yang akan saya berikan dibawah.
+Berikut adalah prompt dari customer
+'{vehicle_info}'
+Berikut adalah konteks data dari bengkel
+'
+{context}
+'
+Berikan dalam list urutan angka.
+Harap diperhatikan, response yang kamu berikan HARUS sesuai urutan dari atas ke bawah sesuai konteks.
+Untuk data urutan pertama dan kedua, berikan tambahan emoji 💫 di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
+Kemudian tanyakan ke customer produk nomor berapa yang mau dipesan dan berapa jumlahnya.
+Jangan berikan informasi apapun diluar konteks
+"""
+
+
+                self.complete_prompt_cs.append({
+                    'role': 'user',
+                    'content': prompt_cs_rekomendasi
+                })
+                llm_cs_rekom_response = self.call_openrouter_with_retry(
+                    "meta-llama/llama-4-scout:free",
+                    self.complete_prompt_cs
+                )
+                self.complete_prompt_cs.append({
+                    'role': 'assistant',
+                    'content': llm_cs_rekom_response
+                })
+                return llm_cs_rekom_response, products
             else:
-                response.append("❌ Maaf, produk tidak ditemukan.")
-                return "\n".join(response), []
+                return "❌ Maaf, produk tidak ditemukan.", []
 
         except Exception as e:
             logger.error(f"Error getting recommendations: {e}")
             return "Maaf, terjadi kesalahan dalam memberikan rekomendasi.", []
+
+    def detect_intent(self, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content":f"""
+Tugasmu adalah mendeteksi apa sebenarnya yang ingin diminta customer. Berikut adalah list lengkapnya
+'recommendation'= Customer ingin meminta rekomendasi produk tertentu
+'direct_search'=Customer ingin mencari produk tertentu/ secara eksplisit menyebut nama produk tertentu
+'lain_lain'= Customer belum jelas apa yang diinginkan
+Format jawaban yang kamu jawab adalah seperti dibawah
+recommendation
+jika rekomendasi
+direct_search
+jika direct_search
+Ingat. jawab seperti format, tanpa ada tambahan apa-apa
+Berikut adalah prompt user
+'{user_input}'
+"""
+        })
+        llm_detect_intent_response = self.call_openrouter_with_retry(
+            "meta-llama/llama-4-scout:free",
+            self.complete_prompt_task
+        )
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content":llm_detect_intent_response
+        })
+        print(llm_detect_intent_response)
+        return llm_detect_intent_response
+
+    def detect_object(self, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": """
+Sekarang tugasmu adalah mengenali object yang ada pada prompt dari customer.
+Berdasarkan input prompt customer, tolong berikan dalam bentuk json :
+{
+"Nama barang 1": kuantitas(dalam int),
+"Nama barang 2": kuantitas(dalam int),
+....
+}
+Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+jangan tambah informasi lain 
+berikut promptnya
+'""" + user_input + """'"""
+        })
+        llm_detect_object_response = self.call_openrouter_with_retry(
+            "meta-llama/llama-4-scout:free",
+            self.complete_prompt_task
+        )
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content": llm_detect_object_response
+        })
+        return json.loads(llm_detect_object_response)
+
+    def infer_object_to_purchase(self, user_input, context):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": """
+Tugasmu adalah menebak customer ingin beli produk apa berdasarkan opsi produk yang diberikan di konteks.
+Misal konteks produknya adalah
+1. Oli Motul 300V Factory Line Road Racing 5W-30 (1L) 💫
+2. Oli Castrol Power1 Scooter 10W-30 (1L) 💫
+3. Oli Yamalube Sport 10W-40 (4L)
+
+dan input prompt customer adalah
+--beli nomor 1 sejumlah 15 botol dan nomor 2 sejumlah 10 botol
+atau
+--oli motul 300v 15 botol dan oli castrol power1 scoot 10 botol
+maka format responnya adalah dalam bentuk json sperti ini:
+{
+    "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 15,
+    "Oli Castrol Power1 Scooter 10W-30 (1L)" : 10
+}
+Jika jumlah tidak diketahui tulis 0. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+jangan tambah informasi apapun.
+Berikut adalah contextnya
+'"""+context+"""'
+Berikut adalah prompt customer
+'"""+user_input+"""'"""
+        })
+        llm_infer_response = self.call_openrouter_with_retry(
+            "meta-llama/llama-4-scout:free",
+            self.complete_prompt_task
+        )
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content": llm_infer_response
+        })
+        return json.loads(llm_infer_response)

@@ -9,7 +9,7 @@ from src.core.dialog_manager import handle_user_input
 
 app = Flask(__name__)
 
-VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "your_custom_verify_token")  # Set in .env or hardcoded
+VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
 
 @app.route('/webhook', methods=['GET', 'POST'])
 def webhook():

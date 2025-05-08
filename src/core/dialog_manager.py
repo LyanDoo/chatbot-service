@@ -11,12 +11,7 @@ def handle_user_input(sender: str, text: str):
     data = state_info["data"]
 
     if sender not in user_state or current_state == STATE_INITIAL and not data.get("greeted"):
-        welcome = (
-            "🤖 Bot: Halo! Selamat datang di toko oli kita ya! 👋\n"
-            "Masukkan satu atau beberapa produk oli. Contoh:\n"
-            "1 oli pertamina 1l\n2 oli ahm\n3 oli shell advance\n\n"
-            "Ketik dan kirim sekarang ya!"
-        )
+        welcome = searcher.ai_assistant.introduction()
         send_whatsapp_message(sender, welcome)
         # Set flag so it's only sent once
         user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
@@ -30,7 +25,8 @@ def handle_user_input(sender: str, text: str):
 
     # === STATE MACHINE ===
     if current_state == STATE_INITIAL:
-        if "rekomendasi" in text.lower():
+        user_intent = searcher.ai_assistant.detect_intent(text)
+        if user_intent == 'recommendation':
             msg = searcher.get_oil_recommendation(text)
             if searcher.last_recommendations:
                 user_state[sender] = {
@@ -39,6 +35,8 @@ def handle_user_input(sender: str, text: str):
                 }
             send_whatsapp_message(sender, msg)
         else:
+            response = searcher.ai_assistant.detect_object(text)
+            print(response)
             parsed_items, leftover_lines = searcher.parse_bulk_input(text)
             if leftover_lines:
                 next_query = leftover_lines.pop(0)
@@ -92,18 +90,45 @@ def handle_user_input(sender: str, text: str):
                 #     send_whatsapp_message(sender, f"❌ Tidak ada produk ditemukan untuk: {text}")
 
     elif current_state == STATE_RECOMMENDATION:
-        if text.isdigit():
-            idx = int(text) - 1
-            results = data.get("results", [])
-            if 0 <= idx < len(results):
-                selected = results[idx]
-                user_state[sender] = {
-                    "state": STATE_COLLECT_DATA,
-                    "data": {"product": selected}
-                }
-                send_whatsapp_message(sender, f"👍 Anda memilih: {selected['nama_barang']}. Berapa jumlahnya?")
-                return
-        send_whatsapp_message(sender, "⚠️ Pilih nomor yang sesuai ya.")
+        results = data.get("results", [])
+        # print(results)
+        context = ""
+        for count, result in enumerate(results):
+            context += str(count) + ". " + result["nama_barang"] + "\n"
+        entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
+        # print(entity)
+        selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
+        # print(selected)
+        for result in selected:
+            nama = result['nama_barang']
+            if nama in entity:
+                result['jumlah_beli'] = entity[nama]
+            else:
+                result['jumlah_beli'] = 0
+
+        # print('after preprocessing')
+        # print(selected)
+        user_state[sender] = {
+            "state": STATE_COLLECT_DATA,
+            "data": {"product": selected}
+        }
+        for result in selected:
+            send_whatsapp_message(sender, f"👍 Anda memilih: {result['nama_barang']} sejumlah {result['jumlah_beli']} buah")
+
+
+        # if text.isdigit():
+        #     idx = int(text) - 1
+        #     print(results)
+        #     if 0 <= idx < len(results):
+        #         selected = results[idx]
+        #         print(selected)
+        #         user_state[sender] = {
+        #             "state": STATE_COLLECT_DATA,
+        #             "data": {"product": selected}
+        #         }
+        #         send_whatsapp_message(sender, f"👍 Anda memilih: {selected['nama_barang']}. Berapa jumlahnya?")
+        #         return
+        # send_whatsapp_message(sender, "⚠️ Pilih nomor yang sesuai ya.")
 
     elif current_state == STATE_DIRECT_SEARCH:
         results = data.get("search_results", [])
@@ -162,6 +187,8 @@ def handle_user_input(sender: str, text: str):
             send_whatsapp_message(sender, "❌ Masukkan jumlah yang valid ya.")
 
     elif current_state == STATE_COLLECT_DATA:
+        quantity = data['product']['jumlah_beli']
+
         if text.isdigit() and int(text) > 0:
             quantity = int(text)
             selected = data["product"]
