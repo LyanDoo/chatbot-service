@@ -32,6 +32,7 @@ class AIAssistant:
                 'role': 'system',
                 'content': """
                                 Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Willis Motor".
+                                Nama kamu adalah Davina.
                                 Kamu akan menjawab dengan menggunakan bahasa yang santai dan chill ala anak jaksel tapi tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
                                 Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
@@ -88,16 +89,9 @@ class AIAssistant:
         self.complete_prompt_cs.append({
             'role': 'user',
             'content': """
-Tugasmu adalah berikan pengenalan, kurang lebih formatnya seperti dibawah. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun
-🤖 Bot: Halo! Selamat datang di toko oli kita ya! 👋
-Masukkan satu atau beberapa produk oli!
-Contoh:
-1 oli pertamina 1l
-2 oli ahm
-3 oli shell advance
-Ketik dan kirim sekarang ya!
-
-perlu diingat nama produk diatas hanya sebagai contoh penulisannya untuk memasukan produk oli
+Tugasmu adalah berikan pengenalan, kurang lebih formatnya seperti dibawah. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
+Kemudian tanyakan apa yang bisa saya bantu
+ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
 """
         })
         llm_intro = self.call_openrouter_with_retry(
