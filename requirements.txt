@@ -9,6 +9,5 @@ tqdm>=4.65.0
 dotenv>=0.9.9
 fastapi>=0.115.12
 pydantic>=2.11.4
-psycopg2>=2.9.10
 uvicorn>=0.34.2
 flask>=3.1.0
