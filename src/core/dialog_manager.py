@@ -55,14 +55,14 @@ def handle_user_input(sender: str, text: str):
                 results = searcher.search(next_query)
                 if results:
                     msg = (
-                        f"Halo Kak! Davina bantu cariin beberapa pilihan oli untuk \"{next_query}\" ya:\n\n"
+                        f"Yay! Davina nemuin beberapa pilihan oli untuk \"{next_query}\" nih Kak:\n\n"
                     )
                     for i, r in enumerate(results):
-                        if i < 2:  # Only first two items get shimmer
+                        if i < 2:  # Best matches get sparkle emoji
                             msg += f"{i+1}. {r['nama_barang']} ✨\n"
                         else:
                             msg += f"{i+1}. {r['nama_barang']}\n"
-                    msg += "\nKakak bisa ketik nomor produk yang diinginkan ya! 😊"
+                    msg += "\nKakak tinggal ketik nomor yang mau dipilih aja ya! 😊"
                     user_state[sender] = {
                         "state": STATE_DIRECT_SEARCH,
                         "data": {
@@ -165,13 +165,13 @@ def handle_user_input(sender: str, text: str):
                 next_query = data["pending_lines"].pop(0)
                 results = searcher.search(next_query)
                 if results:
-                    msg = f"Berikut pilihan oli yang Kakak cari untuk {next_query} ya:\n\n"
+                    msg = f"Yay! Davina nemuin beberapa pilihan oli untuk \"{next_query}\" nih Kak:\n\n"
                     for i, r in enumerate(results):
-                        if i < 2:  # Beri efek shimmer untuk dua teratas
-                            msg += f"{i+1}. {r['nama_barang']}✨\n"
+                        if i < 2:  # Best matches get sparkle emoji
+                            msg += f"{i+1}. {r['nama_barang']} ✨\n"
                         else:
                             msg += f"{i+1}. {r['nama_barang']}\n"
-                    msg += "\nSilakan pilih nomor produk yang Kakak inginkan ya 😊"
+                    msg += "\nKakak tinggal ketik nomor yang mau dipilih aja ya! 😊"
 
                     user_state[sender] = {
                         "state": STATE_DIRECT_SEARCH,
@@ -179,6 +179,11 @@ def handle_user_input(sender: str, text: str):
                     }
                     send_whatsapp_message(sender, msg)
                 else:
+                    send_whatsapp_message(
+                        sender,
+                        f"Waduh, maaf ya Kak! Davina belum nemu oli \"{next_query}\" di katalog nih 😅\n"
+                        "Mau coba cari oli lainnya? Atau mau Davina kasih rekomendasi yang cocok nih? 😊"
+                    )
                     handle_user_input(sender, "__next__")
             elif data["parsed_items"]:
                 user_state[sender] = {
