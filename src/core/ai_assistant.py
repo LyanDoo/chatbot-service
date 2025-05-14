@@ -4,15 +4,19 @@ import time
 import os
 import json
 from typing import List, Dict
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logger = logging.getLogger("ai_assistant")
 
 class AIAssistant:
     def __init__(self):
-        self.api_key = os.environ.get(
-            "OPENROUTER_API_KEY",
-            ""
-        )
+        self.api_key = os.getenv('OPENROUTER_API_KEY')
+        if not self.api_key:
+            raise ValueError("OPENROUTER_API_KEY not found in environment variables")
+
         self.complete_prompt_task = [
             {
                 'role': 'system',
@@ -22,7 +26,7 @@ class AIAssistant:
                                 Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
                                 Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
                                 Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
-                                Ikuti sesuai arahan dan JANGAN menambah informasi lain apapun itu. 
+                                Ikuti sesuai arahan dan JANGAN menambah informasi lain apapun itu.
                                 Jangan memasukan responmu ke dalam petik satu, dua atau apapun itu karna saya ingin langsung memproses hasilnya menggunakan program
                                 """
             }
@@ -36,7 +40,7 @@ class AIAssistant:
                                 Kamu akan menjawab dengan menggunakan bahasa yang santai dan chill ala anak jaksel tapi tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
                                 Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
-                                Produk kamu adalah oli motor dengan berbagai macam merek oli. 
+                                Produk kamu adalah oli motor dengan berbagai macam merek oli.
                                 Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
                                 Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
                                 Setiap input prompt dimasukan di dalam tanda petik dua.
@@ -121,7 +125,7 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
                     1. [Merek] [Tipe] [SAE Grade]
                     2. [Merek] [Tipe] [SAE Grade]
                     3. [Merek] [Tipe] [SAE Grade]
-                    
+
                     Tanpa penjelasan tambahan.
                     Berikut adalah promptnya
                     'Rekomendasi oli terbaik untuk {vehicle_info}'
@@ -228,7 +232,7 @@ Berdasarkan input prompt customer, tolong berikan dalam bentuk json :
 ....
 }
 Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
-jangan tambah informasi lain 
+jangan tambah informasi lain
 berikut promptnya
 '""" + user_input + """'"""
         })
