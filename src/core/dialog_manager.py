@@ -93,7 +93,9 @@ def handle_user_input(sender: str, text: str):
         results = data.get("results", [])
         context = ""
         for count, result in enumerate(results):
-            context += str(count) + ". " + result["nama_barang"] + "\n"
+            context += str(count+1) + ". " + result["nama_barang"] + "\n"
+        print(text)
+        print(context)
         entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
         for result in selected:
@@ -105,9 +107,26 @@ def handle_user_input(sender: str, text: str):
             send_whatsapp_message(sender,f"👍 Kakak memilih: {result['nama_barang']} sejumlah {result['jumlah_beli']} buah")
         send_whatsapp_message(sender, f"Apakah semua sudah benar kak?")
         user_state[sender] = {
-            "state": STATE_COLLECT_DATA,
+            "state": STATE_CHANGE_ORDER,
             "data": {"product": selected}
         }
+
+    elif current_state == STATE_CHANGE_ORDER:
+        print(searcher.ai_assistant.classify_levenshtein(text) == "no")
+        logger.info('STATE: STATE_CHANGE_ORDER')
+        if searcher.ai_assistant.classify_levenshtein(text) == "no":
+            send_whatsapp_message(sender, f"Kakak mau ganti yang mana?")
+            user_state[sender] = {
+                "state": STATE_RECOMMENDATION,
+                "data" : {}
+            }
+        else:
+            user_state[sender] = {
+                "state": STATE_RECOMMENDATION,
+                "data": {
+                    "product": data["product"]
+                }
+            }
 
     elif current_state == STATE_DIRECT_SEARCH:
         logger.info('STATE: STATE_DIRECT_SEARCH')

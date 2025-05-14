@@ -46,6 +46,70 @@ logger = logging.getLogger("milvus_search")
 class OrderItem:
     def __init__(self, product: Dict, quantity: int):
         self.product = product
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         self.quantity = quantity
         self.unit_price = Decimal(str(product['harga']))
 
