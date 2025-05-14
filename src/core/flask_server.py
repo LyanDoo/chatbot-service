@@ -1,13 +1,13 @@
 import sys
 import os
-from flask import Flask, request
+from flask import Flask, request, send_from_directory
 
 # Tambahkan path ke direktori root project CHATBOT_AI
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 from src.core.dialog_manager import handle_user_input
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public")))
 
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
 

@@ -86,7 +86,7 @@ class InvoiceGenerator:
             # Build PDF
             doc.build(elements)
             logger.info(f"Invoice generated: {filepath}")
-            return filepath
+            return filepath.replace("\\", "/"), filename
 
         except Exception as e:
             logger.error(f"Failed to generate invoice: {e}")

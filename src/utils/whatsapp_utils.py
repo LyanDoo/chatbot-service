@@ -2,12 +2,13 @@ import requests
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 user_state = {}
 
 ACCESS_TOKEN = os.getenv("ACCESS_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
 WHATSAPP_API_URL = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages"
+APP_HOST = os.getenv("APP_HOST")
 
 import logging
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ def send_whatsapp_message(recipient: str, message: str) -> dict:
     return response_data
 
 
-def send_whatsapp_pdf(recipient: str, pdf_url: str, filename: str) -> dict:
+def send_whatsapp_pdf(recipient: str, filepath: str, filename: str, message: str) -> dict:
     headers = {
         "Authorization": f"Bearer {ACCESS_TOKEN}",
         "Content-Type": "application/json"
@@ -50,9 +51,10 @@ def send_whatsapp_pdf(recipient: str, pdf_url: str, filename: str) -> dict:
         "to": recipient,
         "type": "document",
         "document": {
-            "link": pdf_url,
+            "link": f'{APP_HOST}/{filepath}',
             "filename": filename
-        }
+        },
+        "text": {"body": message}
     }
     response = requests.post(WHATSAPP_API_URL, headers=headers, json=payload)
     return response.json()
