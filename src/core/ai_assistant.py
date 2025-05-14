@@ -26,10 +26,10 @@ def levenshtein_distance(a, b):
 
 class AIAssistant:
     def __init__(self):
-        self.api_key = os.environ.get(
-            "OPENROUTER_API_KEY",
-            ""
-        )
+        self.api_key = os.getenv('OPENROUTER_API_KEY')
+        if not self.api_key:
+            raise ValueError("OPENROUTER_API_KEY not found in environment variables")
+
         self.complete_prompt_task = [
             {
                 'role': 'system',
@@ -53,7 +53,7 @@ class AIAssistant:
                                 Kamu akan menjawab dengan menggunakan bahasa yang santai dan chill ala anak jaksel tapi tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
                                 Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
-                                Produk kamu adalah oli motor dengan berbagai macam merek oli. 
+                                Produk kamu adalah oli motor dengan berbagai macam merek oli.
                                 Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
                                 Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
                                 Setiap input prompt dimasukan di dalam tanda petik dua.
@@ -125,34 +125,26 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
         """Get oil recommendations using OpenRouter AI"""
         try:
             self.complete_prompt_task.append({
-                    "role": "user",
-                    "content": """
-                    Kamu adalah ahli oli motor dengan pengetahuan mendalam.
-                    Berikan 5 rekomendasi oli yang paling cocok berdasarkan:
-                    - Spesifikasi mesin
-                    - Jenis penggunaan (harian/sport)
-                    - Kondisi cuaca Indonesia
-                    - Ketersediaan di pasaran
+                "role": "user",
+                "content": f"""
+                                Kamu adalah ahli oli motor dengan pengetahuan mendalam.
+                                Berikan 5 rekomendasi oli yang paling cocok berdasarkan:
+                                - Spesifikasi mesin
+                                - Jenis penggunaan (harian/sport)
+                                - Kondisi cuaca Indonesia
+                                - Ketersediaan di pasaran
 
-                    Format output harus dalam bentuk json seperti dibawa:
-                    {
-                        "Nama_Merek1": {
-                            "Tipe" : "tipe",
-                            "SAE Grade" : "SAE Grade"   
-                        },
-                        "Nama_Merek2": {
-                            "Tipe" : "tipe",
-                            "SAE Grade" : "SAE Grade"   
-                        }
-                    }
-                    
-                    Urutan paling atas harus dari terbaik menurut pengetahuanmu
-                    
-                    Tanpa penjelasan tambahan.
-                    Berikut adalah promptnya
-                    'Rekomendasi oli terbaik untuk """+ vehicle_info +"""'
-                    """
-                })
+                                Format output harus:
+                                1. [Merek] [Tipe] [SAE Grade]
+                                2. [Merek] [Tipe] [SAE Grade]
+                                3. [Merek] [Tipe] [SAE Grade]
+
+                                Urutan paling atas harus dari terbaik menurut pengetahuanmu
+                                Tanpa penjelasan tambahan.
+                                Berikut adalah promptnya
+                                'Rekomendasi oli terbaik untuk {vehicle_info}'
+                                """
+            })
 
             # Get AI recommendations
             llm_response_task = self.call_openrouter_with_retry(
@@ -163,21 +155,24 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
                 "role": "assistant",
                 "content": llm_response_task
             })
-            # print('respon llm task: ', llm_response_task)
+            print('respon llm task: ', llm_response_task)
             # Parse recommendations and search products
             products = []
             for line in llm_response_task.split('\n'):
                 if line.strip() and line[0].isdigit():
                     # Extract oil name and search
                     oil_spec = line.split('.')[1].strip()
+                    # print('oil specs: ', oil_spec)
                     results = search_callback(oil_spec)
+                    # print('results: ', results)
                     if results:
                         products.append(results[0])
+
             print('search results : ', products)
             context = ""
-            for product in products:
-                context += "Nama barang: " + str(product['nama_barang']) + '\n'
-                context += "Harga: Rp" + str(product['harga']) + '\n'
+            for counter, product in enumerate(products):
+                context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
+                context += "   Harga: Rp" + str(product['harga']) + '\n'
             print(context)
 
             if products:
@@ -190,7 +185,7 @@ Berikut adalah konteks data dari bengkel
 {context}
 '
 Berikan dalam list urutan angka.
-Harap diperhatikan, response yang kamu berikan HARUS sesuai urutan dari atas ke bawah sesuai konteks.
+Harap diperhatikan, urutan response yang kamu berikan HARUS sesuai urutan konteks yang diberikan. TIDAK BOLEH SALAH.
 Untuk data urutan pertama dan kedua, berikan tambahan emoji ✨ di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
 Kemudian tanyakan ke customer produk nomor berapa yang mau dipesan dan berapa jumlahnya.
 Jangan berikan informasi apapun diluar konteks
@@ -258,7 +253,7 @@ Berdasarkan input prompt customer, tolong berikan dalam bentuk json :
 ....
 }
 Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
-jangan tambah informasi lain 
+jangan tambah informasi lain
 berikut promptnya
 '""" + user_input + """'"""
         })
@@ -308,7 +303,7 @@ Berikut adalah prompt customer
         })
         return json.loads(llm_infer_response)
 
-    def classify_levenshtein(self, input_text):
+    def detect_yes_or_no(self, input_text):
         input_text = input_text.lower()
         yes_list = [
             "ya", "iya", "yes", "y", "ok", "oke", "okay", "sip",
