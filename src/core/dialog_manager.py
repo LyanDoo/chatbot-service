@@ -30,8 +30,8 @@ def handle_user_input(sender: str, text: str):
     if text.lower() == 'exit':
         send_whatsapp_message(
             sender,
-            "Terima kasih sudah mampir ke Oli Indonesia Jaya ya Kak! 🙏\n\n"
-            "Kalau ada yang dibutuhkan lagi, jangan ragu untuk chat Davina kembali. Sampai jumpa! 👋"
+            "Terima kasih udah mampir ke Oli Indonesia Jaya ya Kak! 🙏\n\n"
+            "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨"
         )
         user_state[sender] = {"state": STATE_INITIAL, "data": {}}
         return
@@ -54,13 +54,15 @@ def handle_user_input(sender: str, text: str):
                 next_query = leftover_lines.pop(0)
                 results = searcher.search(next_query)
                 if results:
-                    msg = f"Berikut pilihan oli yang Kakak cari untuk \"{next_query}\" ya:\n\n"
+                    msg = (
+                        f"Halo Kak! Davina bantu cariin beberapa pilihan oli untuk \"{next_query}\" ya:\n\n"
+                    )
                     for i, r in enumerate(results):
                         if i < 2:  # Only first two items get shimmer
-                            msg += f"{i+1}. {r['nama_barang']}✨\n"
+                            msg += f"{i+1}. {r['nama_barang']} ✨\n"
                         else:
                             msg += f"{i+1}. {r['nama_barang']}\n"
-                    msg += "\nSilakan pilih nomor produk yang Kakak inginkan ya 😊"
+                    msg += "\nKakak bisa ketik nomor produk yang diinginkan ya! 😊"
                     user_state[sender] = {
                         "state": STATE_DIRECT_SEARCH,
                         "data": {
@@ -73,7 +75,11 @@ def handle_user_input(sender: str, text: str):
                     }
                     send_whatsapp_message(sender, msg)
                 else:
-                    send_whatsapp_message(sender, f"Maaf ya Kak, untuk produk \"{next_query}\" sedang tidak tersedia. Mau cari oli lainnya? 😊")
+                    send_whatsapp_message(
+                        sender,
+                        f"Waduh, maaf ya Kak! Davina belum nemu oli \"{next_query}\" di katalog nih 😅\n"
+                        "Mau coba cari oli lainnya? Atau mau Davina kasih rekomendasi yang cocok nih? 😊"
+                    )
                     handle_user_input(sender, "__next__")
             elif parsed_items:
                 user_state[sender] = {
@@ -86,7 +92,14 @@ def handle_user_input(sender: str, text: str):
                 }
                 handle_user_input(sender, "__next__")
             else:
-                send_whatsapp_message(sender, "Maaf ya Kak, format pesanan kurang tepat nih. Coba ketik ulang sesuai contoh ya Kak 😊")
+                send_whatsapp_message(
+                    sender,
+                    "Hai Kak! Davina kurang paham nih dengan format pesanannya 😅\n\n"
+                    "Kakak bisa coba format berikut ya:\n"
+                    "- Untuk cari oli: cukup ketik 'saya mau oli yamalube'\n"
+                    "- Untuk pesan langsung: ketik '2 oli yamalube sport, 3 oli shell'\n"
+                    "- Atau ketik 'rekomendasi' biar Davina kasih saran oli yang cocok! 😊✨"
+                )
 
     elif current_state == STATE_RECOMMENDATION:
         logger.info('STATE: STATE_RECOMMENDATION')
@@ -136,7 +149,10 @@ def handle_user_input(sender: str, text: str):
             else:
                 send_whatsapp_message(sender, "Nomor yang Kakak masukkan belum sesuai nih, coba dicek lagi ya 😊")
         else:
-            send_whatsapp_message(sender, "Mohon ketik nomor produk yang sesuai dari daftar pilihan ya Kak 😊")
+            send_whatsapp_message(
+                sender,
+                "Kak, tolong ketik nomor sesuai pilihan produk yang Davina kasih ya! 😊"
+            )
 
     elif current_state == STATE_DIRECT_SEARCH_QTY:
         logger.info('STATE: STATE_DIRECT_SEARCH_QTY')
@@ -365,7 +381,10 @@ def handle_user_input(sender: str, text: str):
                 send_whatsapp_message(sender, "Nomor tidak sesuai nih. Coba dicek lagi ya 😊")
                 return
         else:
-            send_whatsapp_message(sender, "Ketik angka yang sesuai atau 'skip' ya Kak 😊")
+            send_whatsapp_message(
+                sender,
+                "Kak, bisa ketik nomor yang sesuai atau 'skip' kalau mau lewatin ya! 😊"
+            )
             return
 
         if data["current_index"] < len(pending):
