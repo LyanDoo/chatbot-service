@@ -106,7 +106,7 @@ def handle_user_input(sender: str, text: str):
         results = data.get("results", [])
         context = ""
         for count, result in enumerate(results):
-            context += str(count) + ". " + result["nama_barang"] + "\n"
+            context += str(count+1) + ". " + result["nama_barang"] + "\n"
         entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
         for result in selected:
@@ -114,12 +114,15 @@ def handle_user_input(sender: str, text: str):
             if nama in entity:
                 result['jumlah_beli'] = entity[nama]
             else:
-                result['jumlah_beli'] = 0
+                result['jumlah_beli'] = 1
             send_whatsapp_message(sender,f"👍 Kakak memilih: {result['nama_barang']} sejumlah {result['jumlah_beli']} buah")
         send_whatsapp_message(sender, f"Apakah semua sudah benar kak?")
         user_state[sender] = {
             "state": STATE_COLLECT_DATA,
-            "data": {"product": selected}
+            "data": {
+                "product": selected,
+                "raw_product": results
+            }
         }
 
     elif current_state == STATE_DIRECT_SEARCH:
@@ -323,22 +326,31 @@ def handle_user_input(sender: str, text: str):
 
     elif current_state == STATE_COLLECT_DATA:
         logger.info("STATE: STATE_COLLECT_DATA")
-        results = data['product']
-        order_items = []
-        for result in results:
-            order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
-        user_state[sender] = {
-            "state": STATE_ADD_MORE,
-            "data": {
-                "order_items": order_items
+        if searcher.ai_assistant.detect_yes_or_no(text) == "no":
+            send_whatsapp_message(sender, f"Kakak mau ganti yang mana?")
+            user_state[sender] = {
+                "state": STATE_RECOMMENDATION,
+                "data" : {
+                    "results": data["raw_product"]
+                }
             }
-        }
-        send_whatsapp_message(sender, (
-            f"Baik Kak, pesanan kakak sudah Davina catat ya 😊\n\n"
-            "Ada yang mau dipesan lagi Kak?\n"
-            "Jika ya, silakan ketik merek oli yang diinginkan.\n"
-            "Jika tidak, ketik 'selesai' untuk lanjut ke proses selanjutnya ya 😊"
-        ))
+        else:
+            results = data['product']
+            order_items = []
+            for result in results:
+                order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
+            user_state[sender] = {
+                "state": STATE_ADD_MORE,
+                "data": {
+                    "order_items": order_items
+                }
+            }
+            send_whatsapp_message(sender, (
+                f"Baik Kak, pesanan kakak sudah Davina catat ya 😊\n\n"
+                "Ada yang mau dipesan lagi Kak?\n"
+                "Jika ya, silakan ketik merek oli yang diinginkan.\n"
+                "Jika tidak, ketik 'selesai' untuk lanjut ke proses selanjutnya ya 😊"
+            ))
 
     elif current_state == STATE_UNCERTAIN_ITEM:
         logger.info("STATE: STATE_UNCERTAIN_ITEM")
