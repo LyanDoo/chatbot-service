@@ -59,7 +59,7 @@ docker-compose up -d
 1. **Start the application**
 
 ```bash
-python milvus_search.py
+python -m src.core.flask_server
 ```
 
 2. **Search Examples**
