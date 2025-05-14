@@ -1,4 +1,4 @@
-from src.utils.whatsapp_utils import send_whatsapp_message, user_state
+from src.utils.whatsapp_utils import send_whatsapp_message, user_state, send_whatsapp_pdf
 from src.utils.states import *
 from src.core.milvus_search_whatsapp import MilvusSearch, OrderItem
 from decimal import Decimal
@@ -466,8 +466,13 @@ def handle_user_input(sender: str, text: str):
                     f"Terima kasih Kak {first_name}! 🙏\n"
                     f"Pesananmu sudah berhasil dikonfirmasi.\n"
                     f"Order ID: {order_data['order_id']}\n\n"
-                    "Invoice preorder pesanan akan segera kami kirimkan ke email yang sudah diberikan.\n"
+                    "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
                     "Tim kami akan segera menghubungi Kakak untuk proses pembayaran ya 😊"
+                )
+                send_whatsapp_pdf(
+                    sender, 
+                    order_data['invoice_path'], 
+                    order_data['invoice_name']  
                 )
                 user_state[sender] = {"state": STATE_DONE, "data": {"first_name": first_name}}
             else:

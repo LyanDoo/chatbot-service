@@ -19,7 +19,7 @@ from orders.invoice_generator import InvoiceGenerator
 from core.ai_assistant import AIAssistant
 
 # Constants
-INVOICE_DIR = "invoices"
+INVOICE_DIR = "public/invoices"
 ORDER_DB_PATH = "milvus_orders.json"
 TAX_RATE = Decimal('0.10')  # 10% tax rate
 
@@ -141,9 +141,10 @@ class MilvusSearch:
         }
 
         # Generate invoice menggunakan InvoiceGenerator
-        invoice_path = self.invoice_generator.create_invoice_pdf(order_data)
+        invoice_path, invoice_name = self.invoice_generator.create_invoice_pdf(order_data)
         if invoice_path:
             order_data["invoice_path"] = invoice_path
+            order_data["invoice_name"] = invoice_name
 
         # Save to orders list
         self.orders.append(order_data)
