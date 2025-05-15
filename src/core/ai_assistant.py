@@ -38,7 +38,7 @@ class AIAssistant:
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Bengkel Bahari".
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
                                 Bengkel Bahari menjual berbagai macam oli motor.
                                 Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
                                 Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
@@ -52,7 +52,7 @@ class AIAssistant:
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Bengkel Bahari".
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
                                 Nama kamu adalah Davina.
                                 Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal api tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
@@ -289,7 +289,7 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Castrol Power1 Scooter 10W-30 (1L)" : 10
 }
 Jika jumlah tidak diketahui tulis 1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
-List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan 
+List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah contextnya
 '"""+context+"""'
