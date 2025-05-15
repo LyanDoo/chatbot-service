@@ -38,8 +38,8 @@ class AIAssistant:
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Willis Motor".
-                                Willis Motor menjual berbagai macam oli motor.
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Bengkel Bahari".
+                                Bengkel Bahari menjual berbagai macam oli motor.
                                 Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
                                 Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
                                 Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
@@ -52,7 +52,7 @@ class AIAssistant:
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Willis Motor".
+                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "Bengkel Bahari".
                                 Nama kamu adalah Davina.
                                 Kamu akan menjawab dengan menggunakan bahasa yang santai dan chill ala anak jaksel tapi tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
@@ -110,7 +110,7 @@ class AIAssistant:
         self.complete_prompt_cs.append({
             'role': 'user',
             'content': """
-Tugasmu adalah berikan pengenalan, kurang lebih formatnya seperti dibawah. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
+Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
 Kemudian tanyakan apa yang bisa saya bantu
 ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
 """
@@ -287,7 +287,8 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 15,
     "Oli Castrol Power1 Scooter 10W-30 (1L)" : 10
 }
-Jika jumlah tidak diketahui tulis 0. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+Jika jumlah tidak diketahui tulis 1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan 
 jangan tambah informasi apapun.
 Berikut adalah contextnya
 '"""+context+"""'
