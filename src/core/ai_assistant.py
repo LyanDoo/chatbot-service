@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
-
+MODEL = "meta-llama/llama-4-maverick:free"
 logger = logging.getLogger("ai_assistant")
 
 def levenshtein_distance(a, b):
@@ -54,7 +54,7 @@ class AIAssistant:
                 'content': """
                                 Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
                                 Nama kamu adalah Davina.
-                                Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal api tetap sopan.
+                                Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal tapi tetap sopan.
                                 Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
                                 Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
                                 Produk kamu adalah oli motor dengan berbagai macam merek oli.
@@ -87,7 +87,7 @@ class AIAssistant:
                         "X-Title": "Chatbot Spare Parts",
                     },
                     json={
-                        "model": model,
+                        "model": MODEL,
                         "messages": messages,
                         "temperature": temperature,
                     },
@@ -113,11 +113,11 @@ class AIAssistant:
             'content': """
 Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
 Kemudian tanyakan apa yang bisa saya bantu
-ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
+ingat bahasanya santai saja tapi sopan.
 """
         })
         llm_intro = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            MODEL,
             self.complete_prompt_cs
         )
         self.complete_prompt_cs.append({
@@ -153,7 +153,7 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
 
             # Get AI recommendations
             llm_response_task = self.call_openrouter_with_retry(
-                "meta-llama/llama-4-scout:free",
+                MODEL,
                 self.complete_prompt_task
             )
             self.complete_prompt_task.append({
@@ -199,7 +199,7 @@ Jangan berikan informasi apapun diluar konteks
                     'content': prompt_cs_rekomendasi
                 })
                 llm_cs_rekom_response = self.call_openrouter_with_retry(
-                    "meta-llama/llama-4-scout:free",
+                    MODEL,
                     self.complete_prompt_cs
                 )
                 self.complete_prompt_cs.append({
@@ -233,7 +233,7 @@ Berikut adalah prompt user
 """
         })
         llm_detect_intent_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            MODEL,
             self.complete_prompt_task
         )
         self.complete_prompt_task.append({
@@ -260,7 +260,7 @@ berikut promptnya
 '""" + user_input + """'"""
         })
         llm_detect_object_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            MODEL,
             self.complete_prompt_task
         )
         self.complete_prompt_task.append({
@@ -297,9 +297,33 @@ Berikut adalah prompt customer
 '"""+user_input+"""'"""
         })
         llm_infer_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            MODEL,
             self.complete_prompt_task
         )
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content": llm_infer_response
+        })
+        return json.loads(llm_infer_response)
+
+    def infer_personal_data(self, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": f"""
+Tugasmu adalah memuat data personal yang diberikan melalui input prompt customer ke dalam bentuk JSON.
+Data-datanya adalah 'customer_name', 'customer_phone_number', 'customer_email'.
+Jika salah satu data di atas tidak disertakan di input prompt maka tidak usah dimasukkan ke dalam JSON.
+Jika input prompt tidak diketahui atau aneh, berikan JSON kosng.
+Jangan tambah informasi apapun, ikuti arahan saya.
+Berikut adalah input promptnya
+'{user_input}'
+            """
+        })
+        llm_infer_response = self.call_openrouter_with_retry(
+            MODEL,
+            self.complete_prompt_task
+        )
+        print(llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
