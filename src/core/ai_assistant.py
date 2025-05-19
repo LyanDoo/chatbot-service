@@ -8,7 +8,9 @@ from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
-MODEL = "meta-llama/llama-4-scout:free"
+MODEL = os.getenv("MODEL")
+if not MODEL:
+    raise ValueError("MODEL not found in environment variables")
 logger = logging.getLogger("ai_assistant")
 
 def levenshtein_distance(a, b):
@@ -133,7 +135,7 @@ ingat bahasanya santai saja tapi sopan.
                 "role": "user",
                 "content": f"""
                                 Kamu adalah ahli oli motor dengan pengetahuan mendalam.
-                                Berikan 5 rekomendasi oli yang paling cocok berdasarkan:
+                                Berikan 5 rekomendasi oli yang paling cocok berdasarkan, jangan cuma 1:
                                 - Spesifikasi mesin
                                 - Jenis penggunaan (harian/sport)
                                 - Kondisi cuaca Indonesia

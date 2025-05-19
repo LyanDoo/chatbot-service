@@ -57,10 +57,6 @@ def webhook():
 
                 session.add_message(text)
 
-                # skip_prompt = handle_user_input(sender, text)
-                # while skip_prompt:
-                #     skip_prompt = handle_user_input(sender, text)
-
         return "OK", 200
 
 if __name__ == "__main__":
