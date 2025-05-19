@@ -201,13 +201,12 @@ class MilvusSearch:
                 result = hit.entity
                 similarity_score = self.calculate_score(distance)
 
-                # Boost if keyword match
-                if preprocessed_query.lower() in result.get("nama_barang", "").lower():
-                    similarity_score += 25
+                # Only show (Kosong) for out of stock items
+                stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
 
                 final_results.append({
                     "kode": result.get("kode", ""),
-                    "nama_barang": result.get("nama_barang", ""),
+                    "nama_barang": result.get("nama_barang", "") + stock_display,
                     "harga": result.get("harga", 0),
                     "stok": result.get("stok", 0),
                     "kategori": result.get("kategori", ""),
@@ -265,8 +264,10 @@ class MilvusSearch:
         """Display search results in a formatted way"""
         print("\n🤖 Bot: Ini nih beberapa produk yang aku temuin:\n")
         for i, result in enumerate(results, 1):
-            print(f"{i}. {result['nama_barang']}\n")
-        # Remove the duplicate prompt - it will be handled in main()
+            if result.get("stok", 0) == 0:
+                print(f"{i}. {result['nama_barang']} (Mohon maaf, stok sedang kosong)\n")
+            else:
+                print(f"{i}. {result['nama_barang']}\n")
 
     def close(self):
         """Close Milvus connection"""
