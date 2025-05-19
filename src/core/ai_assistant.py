@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
-MODEL = "meta-llama/llama-4-maverick:free"
+MODEL = "meta-llama/llama-4-scout:free"
 logger = logging.getLogger("ai_assistant")
 
 def levenshtein_distance(a, b):
@@ -112,7 +112,7 @@ class AIAssistant:
             'role': 'user',
             'content': """
 Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
-Kemudian tanyakan apa yang bisa saya bantu
+Kemudian tanyakan apa yang bisa kamu bantu.
 ingat bahasanya santai saja tapi sopan.
 """
         })
