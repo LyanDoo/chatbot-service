@@ -4,7 +4,6 @@ from src.core.milvus_search_whatsapp import MilvusSearch, OrderItem
 from decimal import Decimal
 import logging
 
-
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -12,14 +11,13 @@ logging.basicConfig(
     handlers=[logging.FileHandler("dialog_manager.log"), logging.StreamHandler()]
 )
 logger = logging.getLogger("dialog_manager")
-
 searcher = MilvusSearch()
 
 def handle_user_input(sender: str, text: str):
     state_info = user_state.get(sender, {"state": STATE_INITIAL, "data": {}})
     current_state = state_info["state"]
     data = state_info["data"]
-
+    print('Input Prompt: ', text)
     if sender not in user_state or current_state == STATE_INITIAL and not data.get("greeted"):
         welcome = searcher.ai_assistant.introduction()
         send_whatsapp_message(sender, welcome)
@@ -41,6 +39,7 @@ def handle_user_input(sender: str, text: str):
         logger.info('STATE: STATE_INITIAL')
         user_intent = searcher.ai_assistant.detect_intent(text)
         if user_intent == 'recommendation':
+            send_whatsapp_message(sender, f"Oke, sebentar yaa kak Davina carikan rekomendasinyaa")
             msg = searcher.get_oil_recommendation(text)
             if searcher.last_recommendations:
                 user_state[sender] = {
@@ -48,7 +47,7 @@ def handle_user_input(sender: str, text: str):
                     "data": {"results": searcher.last_recommendations}
                 }
             send_whatsapp_message(sender, msg)
-        else:
+        elif user_intent == 'direct_search':
             parsed_items, leftover_lines = searcher.parse_bulk_input(text)
             if leftover_lines:
                 next_query = leftover_lines.pop(0)
@@ -100,28 +99,43 @@ def handle_user_input(sender: str, text: str):
                     "- Untuk pesan langsung: ketik '2 oli yamalube sport, 3 oli shell'\n"
                     "- Atau ketik 'rekomendasi' biar Davina kasih saran oli yang cocok! 😊✨"
                 )
+        else:
+            send_whatsapp_message(
+                sender,
+                f"Waduh, maaf ya Kak! Davina tidak mengerti dan tidak bisa melakukan itu. Bisa tolong chat lagi kakk?"
+            )
+            user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
 
     elif current_state == STATE_RECOMMENDATION:
         logger.info('STATE: STATE_RECOMMENDATION')
         results = data.get("results", [])
+        cust_name = data.get("cust_name", None)
         context = ""
         for count, result in enumerate(results):
             context += str(count+1) + ". " + result["nama_barang"] + "\n"
         entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
+        order_items = []
         for result in selected:
             nama = result['nama_barang']
             if nama in entity:
                 result['jumlah_beli'] = entity[nama]
             else:
                 result['jumlah_beli'] = 1
+            order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
             send_whatsapp_message(sender,f"👍 Kakak memilih: {result['nama_barang']} sejumlah {result['jumlah_beli']} buah")
-        send_whatsapp_message(sender, f"Apakah semua sudah benar kak?")
+        send_whatsapp_message(sender, f"Baik Kak, pesanan kakak sudah Davina catat ya 😊")
+        send_whatsapp_message(sender, f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan yaaa")
+        if cust_name:
+            send_whatsapp_message(sender,f"Boleh minta nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa")
+        else:
+            send_whatsapp_message(sender,f"Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa")
         user_state[sender] = {
-            "state": STATE_COLLECT_DATA,
+            "state": STATE_PERSONAL_DATA,
             "data": {
                 "product": selected,
-                "raw_product": results
+                "raw_product": results,
+                "order_items": order_items
             }
         }
 
@@ -141,14 +155,14 @@ def handle_user_input(sender: str, text: str):
 
                     # Transition directly to customer name state
                     user_state[sender] = {
-                        "state": STATE_CUSTOMER_NAME,
+                        "state": STATE_PERSONAL_DATA,
                         "data": data
                     }
                     send_whatsapp_message(sender, (
                         f"Baik Kak, pesanan {qty} {selected['nama_barang']} sudah Davina catat ya 😊\n\n"
                         "Untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan.\n\n"
                         "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                        "Boleh tau nama Kakak siapa ya? 😊"
+                        "Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa 😊"
                     ))
                 else:
                     data["selected_product"] = selected
@@ -206,7 +220,7 @@ def handle_user_input(sender: str, text: str):
             else:
                     # Transition directly to customer name state
                     user_state[sender] = {
-                        "state": STATE_CUSTOMER_NAME,
+                        "state": STATE_PERSONAL_DATA,
                         "data": {
                             "order_items": data["order_items"]
                         }
@@ -214,7 +228,7 @@ def handle_user_input(sender: str, text: str):
                     send_whatsapp_message(sender, (
                         "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
                         "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                        "Boleh tau nama Kakak siapa ya? 😊"
+                        "Sebelumnya, Boleh Davina minta nama, email, dan nomor whatsapp Kakak untuk dikirimkan invoice preordernya? 😊"
                     ))
         else:
             # Tambahkan parsing bulk input (qty + produk)
@@ -273,7 +287,7 @@ def handle_user_input(sender: str, text: str):
         if text.lower() == 'selesai':
             print('selesai state')
             user_state[sender] = {
-                "state": STATE_CUSTOMER_NAME,
+                "state": STATE_PERSONAL_DATA,
                 "data": {
                     "order_items": data["order_items"]
                 }
@@ -281,7 +295,7 @@ def handle_user_input(sender: str, text: str):
             send_whatsapp_message(sender, (
                 "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
                 "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                "Boleh tau nama Kakak siapa ya? 😊"
+                "Sebelumnya, Boleh Davina minta nama, email, dan nomor whatsapp Kakak untuk dikirimkan invoice preordernya? 😊"
             ))
         else:
             # Tambahkan parsing bulk input (qty + produk)
@@ -336,32 +350,32 @@ def handle_user_input(sender: str, text: str):
                 send_whatsapp_message(sender, f"Maaf ya Kak, untuk produk \"{text}\" sedang tidak tersedia. Mau cari oli lainnya? 😊")
 
     elif current_state == STATE_COLLECT_DATA:
-            logger.info("STATE: STATE_COLLECT_DATA")
-            if searcher.ai_assistant.detect_yes_or_no(text) == "no":
-                send_whatsapp_message(sender, f"Kakak mau ganti yang mana?")
-                user_state[sender] = {
-                    "state": STATE_RECOMMENDATION,
-                    "data": {
-                        "results": data["raw_product"]
-                    }
+        logger.info("STATE: STATE_COLLECT_DATA")
+        if searcher.ai_assistant.detect_yes_or_no(text) == "no":
+            send_whatsapp_message(sender, f"Kakak mau ganti yang mana?")
+            user_state[sender] = {
+                "state": STATE_RECOMMENDATION,
+                "data": {
+                    "results": data["raw_product"]
                 }
-            else:
-                results = data['product']
-                order_items = []
-                for result in results:
-                    order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
-                # Transition directly to customer name state instead of ADD_MORE
-                user_state[sender] = {
-                    "state": STATE_CUSTOMER_NAME,
-                    "data": {
-                        "order_items": order_items
-                    }
+            }
+        else:
+            results = data['product']
+            order_items = []
+            for result in results:
+                order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
+            user_state[sender] = {
+                "state": STATE_PERSONAL_DATA,
+                "data": {
+                    "order_items": order_items
                 }
-                send_whatsapp_message(sender, (
-                    "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
-                    "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                    "Boleh tau nama Kakak siapa ya? 😊"
-                ))
+            }
+            send_whatsapp_message(sender, (
+                "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
+                "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
+                "Boleh Davina minta nama Kakak, email dan nomor whatsapp kakak? "
+            ))
+
     elif current_state == STATE_UNCERTAIN_ITEM:
         logger.info("STATE: STATE_UNCERTAIN_ITEM")
         item_idx = data.get("current_index", 0)
@@ -418,38 +432,113 @@ def handle_user_input(sender: str, text: str):
                 user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
             else:
                 user_state[sender] = {
-                    "state": STATE_CUSTOMER_NAME,
+                    "state": STATE_PERSONAL_DATA,
                     "data": {"order_items": data["order_items"]}
                 }
                 send_whatsapp_message(sender, (
                     "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
                     "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                    "Boleh tau nama Kakak siapa ya? 😊"
+                    "Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa 😊"
                 ))
+
+    elif current_state == STATE_PERSONAL_DATA:
+        logger.info('STATE: STATE_PERSONAL_DATA')
+        customer_data = searcher.ai_assistant.infer_personal_data(text)
+        data['personal_data'] = customer_data
+        print(data['personal_data'])
+        if 'customer_name' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta nama kakak?")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NAME,
+                "data": data
+            }
+            return
+        if 'customer_phone_number' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta nomor WhatsApp Kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NUMBER,
+                "data": data
+            }
+            return
+        if 'customer_email' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta email Kakak? Untuk saya kirim invoice nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_EMAIL,
+                "data": data
+            }
+            return
+        # Get first name for more personal interaction
+        first_name = data['personal_data']['customer_name'].split()[0]
+        user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
+        send_whatsapp_message(sender, (
+            f"Terima kasih Kak {first_name}! 😊\n\n"
+        ))
+        return True
 
     elif current_state == STATE_CUSTOMER_NAME:
         logger.info('STATE: STATE_CUSTOMER_NAME')
-        customer_name = text.strip()
-        data["customer_name"] = customer_name
-        # Get first name for more personal interaction
-        first_name = customer_name.split()[0]
-        user_state[sender] = {"state": STATE_CUSTOMER_EMAIL, "data": data}
-        send_whatsapp_message(sender, (
-            f"Terima kasih Kak {first_name}! 😊\n\n"
-            "Boleh minta alamat email untuk pengiriman invoice ya?"
-        ))
+        data["personal_data"]['customer_name'] = text.strip()
+        if 'customer_email' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta email Kakak? Untuk saya kirim invoice nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_EMAIL,
+                "data": data
+            }
+        if 'customer_phone_number' not in data['personal_data']:
+            send_whatsapp_message(sender,
+                                  "Boleh minta nomor WhatsApp Kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NUMBER,
+                "data": data
+            }
+        first_name = data['personal_data']["customer_name"].split()[0]
+        user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
+        send_whatsapp_message(sender, f"Terima kasih Kak {first_name}! 😊\n\n")
+        return True
 
     elif current_state == STATE_CUSTOMER_EMAIL:
         logger.info('STATE: STATE_CUSTOMER_EMAIL')
-        data["customer_email"] = text.strip()
-        first_name = data["customer_name"].split()[0]
+        data["personal_data"]['customer_email'] = text.strip()
+        if 'customer_name' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta nama kakak?")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NAME,
+                "data": data
+            }
+        if 'customer_phone_number' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta nomor WhatsApp Kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NUMBER,
+                "data": data
+            }
+        first_name = data['personal_data']["customer_name"].split()[0]
+        user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
+        send_whatsapp_message(sender, f"Terima kasih Kak {first_name}! 😊\n\n")
+        return True
+
+    elif current_state == STATE_CUSTOMER_NUMBER:
+        logger.info('STATE: STATE_CUSTOMER_NUMBER')
+        data["personal_data"]['customer_phone_number'] = text.strip()
+        if 'customer_name' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta nama kakak?")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_NAME,
+                "data": data
+            }
+        if 'customer_email' not in data['personal_data']:
+            send_whatsapp_message(sender, "Boleh minta email Kakak? Untuk saya kirim invoice nantinya ya")
+            user_state[sender] = {
+                "state": STATE_CUSTOMER_EMAIL,
+                "data": data
+            }
+        first_name = data['personal_data']["customer_name"].split()[0]
         user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
         send_whatsapp_message(sender, f"Baik Kak {first_name}, satu lagi nih. Boleh minta nomor WhatsApp Kak {first_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya 😊")
+        return True
 
     elif current_state == STATE_CUSTOMER_CONTACT:
         logger.info('STATE: STATE_CUSTOMER_CONTACT')
-        data["customer_contact"] = text.strip()
-        first_name = data["customer_name"].split()[0]
+        first_name = data['personal_data']["customer_name"].split()[0]
         subtotal = sum(i.line_total for i in data["order_items"])
         tax = subtotal * Decimal('0.1')
         total = subtotal + tax
@@ -475,52 +564,46 @@ def handle_user_input(sender: str, text: str):
         )
         user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
     elif current_state == STATE_CONFIRMATION:
-            logger.info('STATE: STATE_CONFIRMATION')
-            if text.lower() == "yes":
-                customer_info = {
-                    "name": data["customer_name"],
-                    "email": data.get("customer_email", ""),
-                    "contact": data["customer_contact"]
-                }
-                first_name = data["customer_name"].split()[0]
-                order_data = searcher.save_order_with_items(data["order_items"], customer_info)
-                if order_data:
-                    send_whatsapp_message(
-                        sender,
-                        f"Terima kasih Kak {first_name}! 🙏\n"
-                        f"Pesananmu sudah berhasil dikonfirmasi.\n"
-                        f"Order ID: {order_data['order_id']}\n\n"
-                        "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
-                        "Tim kami akan segera menghubungi Kakak untuk proses pembayaran ya 😊"
-                    )
-                    # Send invoice PDF
-                    send_whatsapp_pdf(
-                        sender,
-                        order_data['invoice_path'],
-                        order_data['invoice_name'],
-                        "Invoice Preorder"
-                    )
-                    # Return to STATE_ADD_MORE for next order
-                    user_state[sender] = {"state": STATE_ADD_MORE, "data": {"order_items": []}}
-                    send_whatsapp_message(
-                        sender,
-                        "Mau pesan oli lagi, Kak? 😊\n"
-                        "Ketik jumlah dan merek oli yang ingin dipesan, atau ketik 'selesai' untuk selesai."
-                    )
-                else:
-                    send_whatsapp_message(
-                        sender,
-                        f"Mohon maaf Kak {first_name}, sepertinya ada kendala teknis.\n"
-                        "Bisa tolong ulangi pesanannya? 😊"
-                    )
-            else:
-                first_name = data["customer_name"].split()[0]
+        logger.info('STATE: STATE_CONFIRMATION')
+        if text.lower() == "yes":
+            customer_info = {
+                "name": data['personal_data']["customer_name"],
+                "email": data['personal_data']['customer_email'],
+                "contact": data['personal_data']["customer_phone_number"]
+            }
+            first_name = data['personal_data']["customer_name"].split()[0]
+            order_data = searcher.save_order_with_items(data["order_items"], customer_info)
+            if order_data:
                 send_whatsapp_message(
                     sender,
-                    f"Baik Kak {first_name}, pesanan Davina batalkan dahulu ya.\n"
-                    "Kalau butuh bantuan lagi, langsung ketik aja ya apa yang dibutuhkan 😊"
+                    f"Terima kasih Kak {first_name}! 🙏\n"
+                    f"Pesananmu sudah berhasil dikonfirmasi.\n"
+                    f"Order ID: {order_data['order_id']}\n\n"
+                    "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
+                    "Tim kami akan segera menghubungi Kakak untuk proses pembayaran ya 😊"
                 )
-                user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+                send_whatsapp_pdf(
+                    sender,
+                    order_data['invoice_path'],
+                    order_data['invoice_name'],
+                    "Test Message"
+                )
+                user_state[sender] = {"state": STATE_DONE, "data": {"first_name": first_name}}
+            else:
+                send_whatsapp_message(
+                    sender,
+                    f"Mohon maaf Kak {first_name}, sepertinya ada kendala teknis.\n"
+                    "Bisa tolong ulangi pesanannya? 😊"
+                )
+        else:
+            first_name = data['personal_data']["customer_name"].split()[0]
+            send_whatsapp_message(
+                sender,
+                f"Baik Kak {first_name}, pesanan Davina batalkan dahulu ya.\n"
+                "Kalau butuh bantuan lagi, langsung ketik aja ya apa yang dibutuhkan 😊"
+            )
+            user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+
     elif current_state == STATE_DONE:
         logger.info('STATE: STATE_DONE')
         first_name = data.get("first_name", "")
