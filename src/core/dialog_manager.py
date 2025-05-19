@@ -112,18 +112,43 @@ def handle_user_input(sender: str, text: str):
         cust_name = data.get("cust_name", None)
         context = ""
         for count, result in enumerate(results):
-            context += str(count+1) + ". " + result["nama_barang"] + "\n"
+            stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
+            context += str(count+1) + ". " + result["nama_barang"] + stock_display + "\n"
+
         entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
         order_items = []
+
+        invalid_orders = []
         for result in selected:
             nama = result['nama_barang']
-            if nama in entity:
-                result['jumlah_beli'] = entity[nama]
-            else:
-                result['jumlah_beli'] = 1
-            order_items.append(OrderItem(product=result, quantity=result['jumlah_beli']))
-            send_whatsapp_message(sender,f"👍 Kakak memilih: {result['nama_barang']} sejumlah {result['jumlah_beli']} buah")
+            qty = entity.get(nama, 1)
+            current_stock = result.get('stok', 0)
+
+            if current_stock == 0:
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+
+            result['jumlah_beli'] = qty
+            order_items.append(OrderItem(product=result, quantity=qty))
+            send_whatsapp_message(sender,f"👍 Kakak memilih: {result['nama_barang']} sejumlah {qty} buah")
+
+        if invalid_orders:
+            msg = "Mohon maaf Kak, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg)
+            if not order_items:  # If no valid orders
+                return
+
         send_whatsapp_message(sender, f"Baik Kak, pesanan kakak sudah Davina catat ya 😊")
         send_whatsapp_message(sender, f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan yaaa")
         if cust_name:
@@ -146,7 +171,15 @@ def handle_user_input(sender: str, text: str):
             idx = int(text) - 1
             if 0 <= idx < len(results):
                 selected = results[idx]
-                # CEK: apakah ada pending_qty dari bulk input?
+                # Check if product is out of stock
+                if selected.get("stok", 0) == 0:
+                    send_whatsapp_message(
+                        sender,
+                        "Mohon maaf Kak, produk yang Kakak pilih sedang kosong. 😔\n"
+                        "Silakan pilih produk lain yang masih tersedia ya! 😊"
+                    )
+                    return
+                # Continue with existing order process if in stock
                 if "pending_qty" in data:
                     qty = data["pending_qty"]
                     data["order_items"].append(OrderItem(product=selected, quantity=qty))
@@ -181,6 +214,39 @@ def handle_user_input(sender: str, text: str):
         if text.isdigit() and int(text) > 0:
             qty = int(text)
             selected = data["selected_product"]
+
+            # Check stock availability
+            current_stock = selected.get("stok", 0)
+
+            if current_stock == 0:
+                send_whatsapp_message(
+                    sender,
+                    "Mohon maaf Kak, untuk produk ini sedang kosong stoknya. 😔\n"
+                    "Mau pilih produk lain yang tersedia? 😊"
+                )
+                user_state[sender] = {
+                    "state": STATE_ADD_MORE,
+                    "data": {"order_items": data.get("order_items", [])}
+                }
+                return
+
+            if current_stock < 5 and qty > current_stock:
+                send_whatsapp_message(
+                    sender,
+                    f"Mohon maaf Kak, stok produk ini tinggal {current_stock} unit. 😊\n"
+                    f"Bisa pesan maksimal {current_stock} unit ya.\n"
+                    "Silakan masukkan jumlah yang sesuai dengan stok tersedia."
+                )
+                return
+
+            if qty > current_stock:
+                send_whatsapp_message(
+                    sender,
+                    f"Mohon maaf Kak, stok tidak mencukupi. Stok tersedia: {current_stock} unit.\n"
+                    "Silakan masukkan jumlah yang sesuai dengan stok tersedia ya. 😊"
+                )
+                return
+
             data["order_items"].append(OrderItem(product=selected, quantity=qty))
 
             if data["pending_lines"]:
