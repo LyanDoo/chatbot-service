@@ -7,7 +7,7 @@ from typing import List, Dict
 from dotenv import load_dotenv
 
 # Load environment variables
-load_dotenv()
+load_dotenv(override=True)
 
 logger = logging.getLogger("ai_assistant")
 
@@ -95,13 +95,19 @@ class AIAssistant:
                 )
 
                 if res.status_code == 200:
-                    return res.json()["choices"][0]["message"]["content"]
+                    try:
+                        res_json = res.json()
+                        print("✅ API response:", res_json)  # Add this
+                        return res_json["choices"][0]["message"]["content"]
+                    except Exception as e:
+                        logger.error(f"Unexpected response format: {res.json()}")
+                        raise
                 else:
                     logger.error(f"API Error: {res.status_code} - {res.text}")
-                    retries += 1
-                    time.sleep(1)
+
             except Exception as e:
                 logger.error(f"Error calling API: {e}")
+                print(f'api key: {self.api_key}')
                 retries += 1
                 time.sleep(1)
 
@@ -117,7 +123,7 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
 """
         })
         llm_intro = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            "meta-llama/llama-4-maverick:free",
             self.complete_prompt_cs
         )
         self.complete_prompt_cs.append({
@@ -153,7 +159,7 @@ ingat bahasanya santai saja tapi sopan. Gunakan beberapa emoji biar santai
 
             # Get AI recommendations
             llm_response_task = self.call_openrouter_with_retry(
-                "meta-llama/llama-4-scout:free",
+                "meta-llama/llama-4-maverick:free",
                 self.complete_prompt_task
             )
             self.complete_prompt_task.append({
@@ -199,7 +205,7 @@ Jangan berikan informasi apapun diluar konteks
                     'content': prompt_cs_rekomendasi
                 })
                 llm_cs_rekom_response = self.call_openrouter_with_retry(
-                    "meta-llama/llama-4-scout:free",
+                    "meta-llama/llama-4-maverick:free",
                     self.complete_prompt_cs
                 )
                 self.complete_prompt_cs.append({
@@ -233,7 +239,7 @@ Berikut adalah prompt user
 """
         })
         llm_detect_intent_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            "meta-llama/llama-4-maverick:free",
             self.complete_prompt_task
         )
         self.complete_prompt_task.append({
@@ -260,7 +266,7 @@ berikut promptnya
 '""" + user_input + """'"""
         })
         llm_detect_object_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            "meta-llama/llama-4-maverick:free",
             self.complete_prompt_task
         )
         self.complete_prompt_task.append({
@@ -297,7 +303,7 @@ Berikut adalah prompt customer
 '"""+user_input+"""'"""
         })
         llm_infer_response = self.call_openrouter_with_retry(
-            "meta-llama/llama-4-scout:free",
+            "meta-llama/llama-4-maverick:free",
             self.complete_prompt_task
         )
         self.complete_prompt_task.append({

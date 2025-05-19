@@ -1,6 +1,7 @@
 from src.utils.whatsapp_utils import send_whatsapp_message, user_state, send_whatsapp_pdf
 from src.utils.states import *
 from src.core.milvus_search_whatsapp import MilvusSearch, OrderItem
+from src.utils.api_client import upsert_user, get_user
 from decimal import Decimal
 import logging
 
@@ -21,6 +22,9 @@ def handle_user_input(sender: str, text: str):
     data = state_info["data"]
 
     if sender not in user_state or current_state == STATE_INITIAL and not data.get("greeted"):
+        user_data = get_user(sender)
+        if not user_data:
+            upsert_user(sender, "phone_number", sender)
         welcome = searcher.ai_assistant.introduction()
         send_whatsapp_message(sender, welcome)
         # Set flag so it's only sent once
@@ -423,6 +427,7 @@ def handle_user_input(sender: str, text: str):
     elif current_state == STATE_CUSTOMER_NAME:
         logger.info('STATE: STATE_CUSTOMER_NAME')
         customer_name = text.strip()
+        upsert_user(sender, "name", customer_name)
         data["customer_name"] = customer_name
         # Get first name for more personal interaction
         first_name = customer_name.split()[0]
@@ -442,6 +447,7 @@ def handle_user_input(sender: str, text: str):
     elif current_state == STATE_CUSTOMER_CONTACT:
         logger.info('STATE: STATE_CUSTOMER_CONTACT')
         data["customer_contact"] = text.strip()
+        upsert_user(sender, "selected_phone_number", data["customer_contact"])
         first_name = data["customer_name"].split()[0]
         subtotal = sum(i.line_total for i in data["order_items"])
         tax = subtotal * Decimal('0.1')
