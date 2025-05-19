@@ -7,10 +7,13 @@ from typing import List, Dict
 from dotenv import load_dotenv
 
 # Load environment variables
-load_dotenv()
+load_dotenv(override=True)
+
+
 MODEL = os.getenv("MODEL")
 if not MODEL:
     raise ValueError("MODEL not found in environment variables")
+
 logger = logging.getLogger("ai_assistant")
 
 def levenshtein_distance(a, b):
@@ -97,13 +100,19 @@ class AIAssistant:
                 )
 
                 if res.status_code == 200:
-                    return res.json()["choices"][0]["message"]["content"]
+                    try:
+                        res_json = res.json()
+                        print("✅ API response:", res_json)  # Add this
+                        return res_json["choices"][0]["message"]["content"]
+                    except Exception as e:
+                        logger.error(f"Unexpected response format: {res.json()}")
+                        raise
                 else:
                     logger.error(f"API Error: {res.status_code} - {res.text}")
-                    retries += 1
-                    time.sleep(1)
+
             except Exception as e:
                 logger.error(f"Error calling API: {e}")
+                print(f'api key: {self.api_key}')
                 retries += 1
                 time.sleep(1)
 
@@ -299,6 +308,7 @@ Berikut adalah prompt customer
 '"""+user_input+"""'"""
         })
         llm_infer_response = self.call_openrouter_with_retry(
+
             MODEL,
             self.complete_prompt_task
         )

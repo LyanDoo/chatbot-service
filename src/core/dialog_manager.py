@@ -1,6 +1,7 @@
 from src.utils.whatsapp_utils import send_whatsapp_message, user_state, send_whatsapp_pdf
 from src.utils.states import *
 from src.core.milvus_search_whatsapp import MilvusSearch, OrderItem
+from src.utils.api_client import upsert_user, get_user
 from decimal import Decimal
 import logging
 
@@ -19,6 +20,9 @@ def handle_user_input(sender: str, text: str):
     data = state_info["data"]
     print('Input Prompt: ', text)
     if sender not in user_state or current_state == STATE_INITIAL and not data.get("greeted"):
+        user_data = get_user(sender)
+        if not user_data:
+            upsert_user(sender, "phone_number", sender)
         welcome = searcher.ai_assistant.introduction()
         send_whatsapp_message(sender, welcome)
         # Set flag so it's only sent once
@@ -506,7 +510,6 @@ def handle_user_input(sender: str, text: str):
                     "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
                     "Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa 😊"
                 ))
-
     elif current_state == STATE_PERSONAL_DATA:
         logger.info('STATE: STATE_PERSONAL_DATA')
         customer_data = searcher.ai_assistant.infer_personal_data(text)
