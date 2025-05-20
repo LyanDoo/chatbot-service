@@ -634,7 +634,10 @@ def handle_user_input(sender: str, text: str):
         user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
     elif current_state == STATE_CONFIRMATION:
         logger.info('STATE: STATE_CONFIRMATION')
-        if text.lower() == "yes":
+        # Use AI assistant to detect yes/no intent
+        response_intent = searcher.ai_assistant.detect_yes_or_no(text)
+
+        if response_intent == "yes":  # Will match various forms of confirmation
             customer_info = {
                 "name": data['personal_data']["customer_name"],
                 "email": data['personal_data']['customer_email'],
@@ -664,7 +667,7 @@ def handle_user_input(sender: str, text: str):
                     f"Mohon maaf Kak {first_name}, sepertinya ada kendala teknis.\n"
                     "Bisa tolong ulangi pesanannya? 😊"
                 )
-        else:
+        elif response_intent == "no":  # Will match various forms of rejection
             first_name = data['personal_data']["customer_name"].split()[0]
             send_whatsapp_message(
                 sender,
@@ -672,6 +675,17 @@ def handle_user_input(sender: str, text: str):
                 "Kalau butuh bantuan lagi, langsung ketik aja ya apa yang dibutuhkan 😊"
             )
             user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+        else:  # Handle unclear responses
+            first_name = data['personal_data']["customer_name"].split()[0]
+            send_whatsapp_message(
+                sender,
+                f"Maaf Kak {first_name}, Davina kurang paham maksudnya 😅\n"
+                "Mohon konfirmasi ya:\n"
+                "- Kalau sudah sesuai, bisa ketik 'iya'\n"
+                "- Kalau mau diubah, bisa ketik 'tidak'\n"
+            )
+            # Keep the same state to wait for clear confirmation
+            user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
 
     elif current_state == STATE_DONE:
         logger.info('STATE: STATE_DONE')
