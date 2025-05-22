@@ -1,6 +1,8 @@
+import json
+import os
 from threading import Timer
 
-TIMEOUT = 10
+TIMEOUT = 5
 
 class MessageSession:
     def __init__(self, sender, handler_func, cleanup_func=None, timeout=TIMEOUT):
@@ -32,3 +34,79 @@ class MessageSession:
 
         if self.cleanup_func:
             self.cleanup_func(self.sender)
+
+class LLMHistoryManager:
+    def __init__(self, filepath="logs/llm_history.json"):
+        self.filepath = filepath
+        self.histories = self._load_histories()
+
+    def _load_histories(self):
+        if os.path.exists(self.filepath):
+            with open(self.filepath, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return {}
+
+    def _save_histories(self):
+        with open(self.filepath, "w", encoding="utf-8") as f:
+            json.dump(self.histories, f, indent=2, ensure_ascii=False)
+
+    def add_message(self, phone_number, bot_type, role, content):
+        if phone_number not in self.histories:
+            self.histories[phone_number] = {"cs_bot": [], "task_bot": []}
+        if bot_type not in self.histories[phone_number]:
+            self.histories[phone_number][bot_type] = []
+
+        self.histories[phone_number][bot_type].append({
+            "role": role,
+            "content": content
+        })
+
+        self._save_histories()
+
+    def get_history(self, phone_number, bot_type=None):
+        if phone_number not in self.histories:
+            return None
+
+        if bot_type:
+            return self.histories[phone_number].get(bot_type, [])
+        return self.histories[phone_number]
+
+    def clear_history(self, phone_number):
+        if phone_number in self.histories:
+            del self.histories[phone_number]
+            self._save_histories()
+
+class ChatHistoryManager:
+    def __init__(self, filepath="logs/chat_history.json"):
+        self.filepath = filepath
+        self.histories = self._load_histories()
+
+    def _load_histories(self):
+        if os.path.exists(self.filepath):
+            with open(self.filepath, "r", encoding="utf-8") as f:
+                return json.load(f)
+        return {}
+
+    def _save_histories(self):
+        with open(self.filepath, "w", encoding="utf-8") as f:
+            json.dump(self.histories, f, indent=2, ensure_ascii=False)
+
+    def add_message(self, phone_number, role, content):
+        """role = 'user', 'assistant_cs', 'assistant_task', dll"""
+        if phone_number not in self.histories:
+            self.histories[phone_number] = []
+
+        self.histories[phone_number].append({
+            "role": role,
+            "content": content
+        })
+
+        self._save_histories()
+
+    def get_history(self, phone_number):
+        return self.histories.get(phone_number, [])
+
+    def clear_history(self, phone_number):
+        if phone_number in self.histories:
+            del self.histories[phone_number]
+            self._save_histories()

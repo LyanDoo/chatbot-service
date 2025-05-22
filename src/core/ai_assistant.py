@@ -167,11 +167,12 @@ ingat bahasanya santai saja tapi sopan.
                 MODEL,
                 self.complete_prompt_task
             )
+
             self.complete_prompt_task.append({
                 "role": "assistant",
                 "content": llm_response_task
             })
-            print('respon llm task: ', llm_response_task)
+            # print('respon llm task: ', llm_response_task)
             # Parse recommendations and search products
             products = []
             for line in llm_response_task.split('\n'):
@@ -181,11 +182,12 @@ ingat bahasanya santai saja tapi sopan.
                     results = search_callback(oil_spec)
                     if results:
                         products.append(results[0])
-            print('search results : ', products)
+            # print('search results : ', products)
             context = ""
             for counter, product in enumerate(products):
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
                 context += "   Harga: Rp" + str(product['harga']) + '\n'
+                context += "   Stok: " + str(product['stok']) + '\n'
             print(context)
 
             if products:
@@ -200,6 +202,8 @@ Berikut adalah konteks data dari bengkel
 Berikan dalam list urutan angka.
 Harap diperhatikan, urutan response yang kamu berikan HARUS sesuai urutan konteks yang diberikan. TIDAK BOLEH SALAH.
 Untuk data urutan pertama dan kedua, berikan tambahan emoji ✨ di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
+Harap diperhatikan, stok tidak usah ditampilkan. Tetapi dilihat, jika semua list barang stoknya ada, maka beri tahu bahwa semua barang stoknya ada.
+Jika salah satu stok tidak ada, perjelas bahwa produk tersebut barangnya sedang tidak ada stok.
 Kemudian tanyakan ke customer produk nomor berapa yang mau dipesan dan berapa jumlahnya.
 Jangan berikan informasi apapun diluar konteks
 """
