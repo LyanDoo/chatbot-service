@@ -1,6 +1,7 @@
 import requests
 import os
 from dotenv import load_dotenv
+from src.utils.message_manager import ChatHistoryManager
 
 load_dotenv(override=True)
 user_state = {}
@@ -13,7 +14,7 @@ APP_HOST = os.getenv("APP_HOST")
 import logging
 logger = logging.getLogger(__name__)
 
-def send_whatsapp_message(recipient: str, message: str) -> dict:
+def send_whatsapp_message(recipient: str, message: str, chatbot_history_manager: ChatHistoryManager = None) -> dict:
     headers = {
         "Authorization": f"Bearer {ACCESS_TOKEN}",
         "Content-Type": "application/json"
@@ -37,6 +38,8 @@ def send_whatsapp_message(recipient: str, message: str) -> dict:
         logger.error(f"❌ WhatsApp API Error: {response.status_code} - {response_data}")
     else:
         logger.info(f"✅ WhatsApp Message sent: {response_data}")
+        if chatbot_history_manager:
+            chatbot_history_manager.add_message(recipient, 'assistant', message)
 
     return response_data
 
