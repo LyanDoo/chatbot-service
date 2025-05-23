@@ -36,7 +36,7 @@ def handle_user_input(sender: str, text: str):
     state_info = user_state[sender]
     current_state = state_info["state"]
     data = state_info["data"]
-    profile = data.get("profile", None)
+    profile = data.get("profile", {})
     if not profile:
         user_data = get_user(sender)
         if not user_data:
@@ -49,8 +49,8 @@ def handle_user_input(sender: str, text: str):
                 "email": get_valid_string(user_data.get("email")),
             }
 
-    user_state[sender]["data"]["user_profile"] = profile
     address_name = profile.get("address_name", "Kak")
+    user_state[sender]["data"]["user_profile"] = profile
 
     if current_state == STATE_INITIAL and not data.get("greeted"):
 
