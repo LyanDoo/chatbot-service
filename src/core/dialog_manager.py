@@ -74,10 +74,12 @@ def handle_user_input(sender: str, text: str):
             "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨",
             chat_history_manager
         )
-        user_state[sender] = {"state": STATE_INITIAL, "data": {}}
+        user_state[sender] = {"state": STATE_ZERO, "data": {}}
+        handle_user_input(sender, "__next__")
         return
 
     # === STATE MACHINE ===
+
     if current_state == STATE_INITIAL:
         logger.info('STATE: STATE_INITIAL')
         user_intent = searcher.ai_assistant.detect_intent(text)
@@ -552,6 +554,8 @@ def handle_user_input(sender: str, text: str):
                         message += f"{i+1}. {r['nama_barang']}\n"
                 message += f"\nSilakan pilih nomor produk yang {address_name} inginkan ya 😊"
                 send_whatsapp_message(sender, message, chat_history_manager)
+                user_state[sender] = {"state": STATE_UNCERTAIN_ITEM, "data": data}
+                return
             else:
                 send_whatsapp_message(sender, f"Maaf ya {address_name}, Davina belum menemukan produk yang cocok untuk: {current['query']}", chat_history_manager)
                 data["current_index"] += 1
@@ -663,6 +667,7 @@ def handle_user_input(sender: str, text: str):
                 f"• Email: {personal_data['customer_email']}\n"
                 f"• No. WhatsApp: {personal_data['customer_phone_number']}\n\n"
                 # "Apakah data ini sudah benar semua? 😊 (balas iya atau sebutkan bagian yang salah)"
+                "Apakah data ini sudah benar semua? (iya atau tidak)"
             ))
             return
 
@@ -918,5 +923,13 @@ def handle_user_input(sender: str, text: str):
             chat_history_manager
         )
         user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+    
+    elif current_state == STATE_ZERO:
+        logger.info('STATE_ZERO')
+        user_state[sender] = {
+            "state": STATE_INITIAL,
+            "data": data,
+        }
+        return
 
     user_state[sender]["data"]["user_profile"] = profile
