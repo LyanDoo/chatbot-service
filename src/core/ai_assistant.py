@@ -322,6 +322,7 @@ Berikut adalah prompt customer
             "role": "assistant",
             "content": llm_infer_response
         })
+        print('llm infer response: \n', llm_infer_response)
         return json.loads(llm_infer_response)
 
     def infer_personal_data(self, user_input):

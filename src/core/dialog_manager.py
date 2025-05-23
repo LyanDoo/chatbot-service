@@ -56,6 +56,8 @@ def handle_user_input(sender: str, text: str):
             send_whatsapp_message(sender, msg, chat_history_manager)
         elif user_intent == 'direct_search':
             parsed_items, leftover_lines = searcher.parse_bulk_input(text)
+            print('parsed items: ', parsed_items)
+            print('leftover lines: ', leftover_lines)
             if leftover_lines:
                 next_query = leftover_lines.pop(0)
                 results = searcher.search(next_query)
@@ -68,6 +70,7 @@ def handle_user_input(sender: str, text: str):
                             msg += f"{i+1}. {r['nama_barang']} ✨\n"
                         else:
                             msg += f"{i+1}. {r['nama_barang']}\n"
+                    context = msg
                     msg += "\nKakak tinggal ketik nomor yang mau dipilih aja ya! 😊"
                     user_state[sender] = {
                         "state": STATE_DIRECT_SEARCH,
@@ -76,7 +79,8 @@ def handle_user_input(sender: str, text: str):
                             "query": next_query,
                             "pending_lines": leftover_lines,
                             "parsed_items": parsed_items,
-                            "order_items": []
+                            "order_items": [],
+                            "context": context
                         }
                     }
                     send_whatsapp_message(sender, msg, chat_history_manager)
@@ -175,50 +179,114 @@ def handle_user_input(sender: str, text: str):
 
     elif current_state == STATE_DIRECT_SEARCH:
         logger.info('STATE: STATE_DIRECT_SEARCH')
+        # print(data['search_results'])
+        cust_name = data.get("cust_name", None)
         results = data.get("search_results", [])
-        if text.isdigit():
-            idx = int(text) - 1
-            if 0 <= idx < len(results):
-                selected = results[idx]
-                # Check if product is out of stock
-                if selected.get("stok", 0) == 0:
-                    send_whatsapp_message(
-                        sender,
-                        "Mohon maaf Kak, produk yang Kakak pilih sedang kosong. 😔\n"
-                        "Silakan pilih produk lain yang masih tersedia ya! 😊",
-                        chat_history_manager
-                    )
-                    return
-                # Continue with existing order process if in stock
-                if "pending_qty" in data:
-                    qty = data["pending_qty"]
-                    data["order_items"].append(OrderItem(product=selected, quantity=qty))
-                    # Hapus pending_qty agar tidak carry ke produk berikutnya
-                    del data["pending_qty"]
+        print('Results: \n', results)
+        entity = searcher.ai_assistant.infer_object_to_purchase(text, data['context'])
+        print('Entity: \n', entity)
+        selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
+        print('Selected:\n', selected)
 
-                    # Transition directly to customer name state
-                    user_state[sender] = {
-                        "state": STATE_PERSONAL_DATA,
-                        "data": data
-                    }
-                    send_whatsapp_message(sender, (
-                        f"Baik Kak, pesanan {qty} {selected['nama_barang']} sudah Davina catat ya 😊\n\n"
-                        "Untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan.\n\n"
-                        "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                        "Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa 😊"
-                    ),chat_history_manager)
-                else:
-                    data["selected_product"] = selected
-                    send_whatsapp_message(sender, f"Kakak memilih {selected['nama_barang']}. Mau beli berapa nih Kak? 😊")
-                    user_state[sender] = {"state": STATE_DIRECT_SEARCH_QTY, "data": data}
-            else:
-                send_whatsapp_message(sender, "Nomor yang Kakak masukkan belum sesuai nih, coba dicek lagi ya 😊", chat_history_manager)
+        order_items = []
+
+        invalid_orders = []
+        for result in selected:
+            nama = result['nama_barang']
+            qty = entity.get(nama, 1)
+            current_stock = result.get('stok', 0)
+
+            if current_stock == 0:
+                print("Current Stok = 0")
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                print("Current Stok < 5 and qty > current_stock")
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                print("qty > current_stock")
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+
+            result['jumlah_beli'] = qty
+            order_items.append(OrderItem(product=result, quantity=qty))
+            send_whatsapp_message(sender, f"👍 Kakak memilih: {result['nama_barang']} sejumlah {qty} buah",
+                                  chat_history_manager)
+        print('Invalid Orders: \n', invalid_orders)
+        if invalid_orders:
+            msg = "Mohon maaf Kak, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg, chat_history_manager)
+            if not order_items:  # If no valid orders
+                return
+        send_whatsapp_message(sender, f"Baik Kak, pesanan kakak sudah Davina catat ya 😊", chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan yaaa",
+                              chat_history_manager)
+        if cust_name:
+            send_whatsapp_message(sender,
+                                  f"Boleh minta nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa",
+                                  chat_history_manager)
         else:
-            send_whatsapp_message(
-                sender,
-                "Kak, tolong ketik nomor sesuai pilihan produk yang Davina kasih ya! 😊",
-                chat_history_manager
-            )
+            send_whatsapp_message(sender,
+                                  f"Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa",
+                                  chat_history_manager)
+        user_state[sender] = {
+            "state": STATE_PERSONAL_DATA,
+            "data": {
+                "product": selected,
+                "raw_product": results,
+                "order_items": order_items
+            }
+        }
+
+        # if text.isdigit():+
+        #     idx = int(text) - 1
+        #     if 0 <= idx < len(results):
+        #         selected = results[idx]
+        #         # Check if product is out of stock
+        #         if selected.get("stok", 0) == 0:
+        #             send_whatsapp_message(
+        #                 sender,
+        #                 "Mohon maaf Kak, produk yang Kakak pilih sedang kosong. 😔\n"
+        #                 "Silakan pilih produk lain yang masih tersedia ya! 😊",
+        #                 chat_history_manager
+        #             )
+        #             return
+        #         # Continue with existing order process if in stock
+        #         if "pending_qty" in data:
+        #             qty = data["pending_qty"]
+        #             data["order_items"].append(OrderItem(product=selected, quantity=qty))
+        #             # Hapus pending_qty agar tidak carry ke produk berikutnya
+        #             del data["pending_qty"]
+        #
+        #             # Transition directly to customer name state
+        #             user_state[sender] = {
+        #                 "state": STATE_PERSONAL_DATA,
+        #                 "data": data
+        #             }
+        #             send_whatsapp_message(sender, (
+        #                 f"Baik Kak, pesanan {qty} {selected['nama_barang']} sudah Davina catat ya 😊\n\n"
+        #                 "Untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan.\n\n"
+        #                 "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
+        #                 "Boleh minta nama, email dan nomor WhatsApp kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa 😊"
+        #             ),chat_history_manager)
+        #         else:
+        #             data["selected_product"] = selected
+        #             send_whatsapp_message(sender, f"Kakak memilih {selected['nama_barang']}. Mau beli berapa nih Kak? 😊")
+        #             user_state[sender] = {"state": STATE_DIRECT_SEARCH_QTY, "data": data}
+        #     else:
+        #         send_whatsapp_message(sender, "Nomor yang Kakak masukkan belum sesuai nih, coba dicek lagi ya 😊", chat_history_manager)
+        # else:
+        #     send_whatsapp_message(
+        #         sender,
+        #         "Kak, tolong ketik nomor sesuai pilihan produk yang Davina kasih ya! 😊",
+        #         chat_history_manager
+        #     )
 
     elif current_state == STATE_DIRECT_SEARCH_QTY:
         logger.info('STATE: STATE_DIRECT_SEARCH_QTY')
