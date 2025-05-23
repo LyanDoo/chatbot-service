@@ -118,24 +118,48 @@ class AIAssistant:
 
         return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
 
-    def introduction(self):
-        self.complete_prompt_cs.append({
-            'role': 'user',
-            'content': """
-Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
-Kemudian tanyakan apa yang bisa kamu bantu.
-ingat bahasanya santai saja tapi sopan.
-"""
-        })
+    def introduction(self, user_profile=None):
+        base_prompt_content = """
+    Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
+    Kemudian tanyakan apa yang bisa kamu bantu.
+    ingat bahasanya santai saja tapi sopan.
+    """.strip()
+
+        memory_lines = []
+        if user_profile:
+            name = user_profile.get("name")
+            if name:
+                memory_lines.append(f"- Nama Customer: {name}")
+            address_name = user_profile.get("address_name")
+            if address_name:
+                memory_lines.append(f"- Cara panggil: {address_name}")
+
+        if memory_lines:
+            memory_context = "Berikut adalah data user yang sebelumnya sudah dikenal:\n" + "\n".join(memory_lines) + "\n\n"
+            full_prompt = memory_context + base_prompt_content
+        else:
+            full_prompt = base_prompt_content
+
+        prompt = {
+            "role": "user",
+            "content": full_prompt
+        }
+
+        self.complete_prompt_cs.append(prompt)
+
         llm_intro = self.call_openrouter_with_retry(
             MODEL,
             self.complete_prompt_cs
         )
+
+        print(f"prompt: {self.complete_prompt_cs}")
+
         self.complete_prompt_cs.append({
             'role': 'assistant',
             'content': llm_intro
         })
         return llm_intro
+
 
     def get_oil_recommendation(self, vehicle_info: str, search_callback):
         """Get oil recommendations using OpenRouter AI"""
@@ -369,5 +393,41 @@ Berikut adalah input promptnya
             return "no"
         else:
             return "unknown"
+        
+    def detect_wrong_fields(self, user_input: str) -> List[str]:
+                self.complete_prompt_task.append({
+                    "role": "user",
+                    "content": f"""
+            Tugas kamu adalah mengidentifikasi data mana saja yang dianggap salah oleh customer dari inputnya.
+            Field valid adalah: 'customer_name', 'customer_email', 'customer_phone_number'.
+            Keluarkan dalam bentuk list JSON python (bukan string JSON):
+            ["customer_name", "customer_email"]
+            Jika tidak yakin atau tidak jelas, balas list kosong: []
+            Berikut inputnya:
+            '{user_input}'
+            """
+                })
+                llm_field_list = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
+                self.complete_prompt_task.append({"role": "assistant", "content": llm_field_list})
+                try:
+                    return json.loads(llm_field_list)
+                except:
+                    return []
+
+
+    def detect_wrong_field(self, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": f"""
+    Tugas kamu adalah mengenali data mana yang dirujuk oleh customer saat mereka mengatakan ada yang salah.
+    List field yang valid hanya: 'customer_name', 'customer_email', 'customer_phone_number'.
+    Jawab hanya dengan salah satu field tersebut. Jika tidak jelas, jawab 'unknown'.
+    Berikut inputnya:
+    '{user_input}'
+    """
+        })
+        llm_field = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
+        self.complete_prompt_task.append({"role": "assistant", "content": llm_field})
+        return llm_field.strip()
 
 

@@ -1,6 +1,6 @@
 from threading import Timer
 
-TIMEOUT = 10
+TIMEOUT = 0
 
 class MessageSession:
     def __init__(self, sender, handler_func, cleanup_func=None, timeout=TIMEOUT):
