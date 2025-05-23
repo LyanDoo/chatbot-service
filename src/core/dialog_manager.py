@@ -569,12 +569,11 @@ def handle_user_input(sender: str, text: str):
                     "state": STATE_PERSONAL_DATA,
                     "data": data  # tetap pertahankan data lama termasuk user_profile
                 }
-            }
-            send_whatsapp_message(sender, (
-                "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
-                "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
-                "Boleh Davina minta nama Kakak, email dan nomor whatsapp kakak? "
-            ), chat_history_manager)
+            # send_whatsapp_message(sender, (
+            #     "Baik Kak, untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang Kakak pesan ya 😊\n\n"
+            #     "Tim kami akan segera menghubungi untuk proses pembayarannya setelah invoice preorder selesai dibuat.\n\n"
+            #     "Boleh Davina minta nama Kakak, email dan nomor whatsapp kakak? "
+            # ), chat_history_manager)
 
     elif current_state == STATE_UNCERTAIN_ITEM:
         logger.info("STATE: STATE_UNCERTAIN_ITEM")
