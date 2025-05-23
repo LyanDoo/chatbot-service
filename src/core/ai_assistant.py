@@ -180,7 +180,7 @@ class AIAssistant:
                                 3. [Merek] [Tipe] [SAE Grade]
 
                                 Urutan paling atas harus dari terbaik menurut pengetahuanmu
-                                Tanpa penjelasan tambahan.
+                                ikuti format outputnya, JANGAN menambah penjelasan apapun karena saya ingin memasukan outputnya ke dalam program.
                                 Berikut adalah promptnya
                                 'Rekomendasi oli terbaik untuk {vehicle_info}'
                                 """
@@ -191,11 +191,12 @@ class AIAssistant:
                 MODEL,
                 self.complete_prompt_task
             )
+
             self.complete_prompt_task.append({
                 "role": "assistant",
                 "content": llm_response_task
             })
-            print('respon llm task: ', llm_response_task)
+            print('respon llm task for finding the best product:\n', llm_response_task)
             # Parse recommendations and search products
             products = []
             for line in llm_response_task.split('\n'):
@@ -205,12 +206,13 @@ class AIAssistant:
                     results = search_callback(oil_spec)
                     if results:
                         products.append(results[0])
-            print('search results : ', products)
+            print('search results : \n', products)
             context = ""
             for counter, product in enumerate(products):
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
                 context += "   Harga: Rp" + str(product['harga']) + '\n'
-            print(context)
+                context += "   Stok: " + str(product['stok']) + '\n'
+            print('context: \n', context)
 
             if products:
                 prompt_cs_rekomendasi = f"""
@@ -224,8 +226,12 @@ Berikut adalah konteks data dari bengkel
 Berikan dalam list urutan angka.
 Harap diperhatikan, urutan response yang kamu berikan HARUS sesuai urutan konteks yang diberikan. TIDAK BOLEH SALAH.
 Untuk data urutan pertama dan kedua, berikan tambahan emoji ✨ di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
+Harap diperhatikan, stok tidak usah ditampilkan. Tetapi dilihat, jika semua list barang stoknya ada, maka beri tahu bahwa semua barang stoknya ada.
+Jika salah satu stok tidak ada, perjelas bahwa produk tersebut barangnya sedang tidak ada stok.
+Jika konteks data dari bengkel hanya satu atau sedikit, tampilkan saja apa yang ada dan berikan emojinya juga
 Kemudian tanyakan ke customer produk nomor berapa yang mau dipesan dan berapa jumlahnya.
-Jangan berikan informasi apapun diluar konteks
+
+ikuti perintah saya diatas, JANGAN memberikan rekomendasi kosong, dan JANGAN berikan informasi apapun diluar konteks
 """
 
 
@@ -340,6 +346,7 @@ Berikut adalah prompt customer
             "role": "assistant",
             "content": llm_infer_response
         })
+        print('llm infer response: \n', llm_infer_response)
         return json.loads(llm_infer_response)
 
     def infer_personal_data(self, user_input):

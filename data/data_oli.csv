@@ -6,7 +6,7 @@ OL004,Oli Shell Advance AX5 15W-40 (1L),25,80000,1,Oli Motor
 OL005,Oli Shell Advance Ultra 10W-40 (1L),15,130000,1,Oli Motor
 OL006,Oli Motul 5100 10W-40 (1L),18,120000,1,Oli Motor
 OL007,Oli Motul 3100 Gold 10W-40 (1L),22,100000,1,Oli Motor
-OL008,Oli Motul Scooter Power 10W-30 (1L),20,115000,1,Oli Motor
+OL008,Oli Motul Scooter Power 10W-30 (1L),0,115000,1,Oli Motor
 OL009,Oli Motul Scooter LE 10W-30 (0.8L),25,95000,1,Oli Motor
 OL010,Oli Motul Scooter Expert 10W-40 (0.8L),30,85000,1,Oli Motor
 OL011,Oli Federal Oil Supreme XX 30 (0.8L),35,40000,1,Oli Motor
@@ -14,8 +14,8 @@ OL012,Oli Federal Oil Ultratec 10W-40 (1L),22,85000,1,Oli Motor
 OL013,Oli Federal Oil Matic 10W-30 (0.8L),30,60000,1,Oli Motor
 OL014,Oli Federal Oil Racing 10W-40 (1L),18,95000,1,Oli Motor
 OL015,Oli Federal Oil Super Racing 10W-40 (1L),15,105000,1,Oli Motor
-OL016,Oli Yamalube Sport 10W-40 (0.8L),28,65000,1,Oli Motor
-OL017,Oli Yamalube Sport 10W-40 (1L),22,80000,1,Oli Motor
+OL016,Oli Yamalube Sport 10W-40 (0.8L),0,65000,1,Oli Motor
+OL017,Oli Yamalube Sport 10W-40 (1L),0,80000,1,Oli Motor
 OL018,Oli Yamalube Silver 20W-40 (0.8L),32,55000,1,Oli Motor
 OL019,Oli Yamalube Silver 20W-40 (1L),4,70000,1,Oli Motor
 OL020,Oli Yamalube Matic 10W-40 (0.8L),0,60000,1,Oli Motor
@@ -66,8 +66,8 @@ OL064,Oli Federal Oil Matic 10W-30 (1L),22,72000,1,Oli Motor
 OL065,Oli Federal Oil Matic 10W-30 (4L),10,260000,1,Oli Motor
 OL066,Oli Yamalube Sport 10W-40 (4L),14,290000,1,Oli Motor
 OL067,Oli Yamalube Silver 20W-40 (4L),16,260000,1,Oli Motor
-OL068,Oli Yamalube Matic 10W-40 (1L),22,72000,1,Oli Motor
-OL069,Oli Yamalube Matic 10W-40 (4L),11,265000,1,Oli Motor
+OL068,Oli Yamalube Matic 10W-40 (1L),0,72000,1,Oli Motor
+OL069,Oli Yamalube Matic 10W-40 (4L),0,265000,1,Oli Motor
 OL070,Oli Yamalube Racing Blue 10W-40 (1L),20,95000,1,Oli Motor
 OL071,Oli AHM MPX1 10W-30 (4L),18,235000,1,Oli Motor
 OL072,Oli AHM MPX2 10W-30 (4L),15,270000,1,Oli Motor

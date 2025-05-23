@@ -1,12 +1,10 @@
 import logging
 import json
-import os
 import random
 import string
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Dict, Tuple
-import time
 from sentence_transformers import SentenceTransformer
 from pymilvus import connections, Collection
 import sys
