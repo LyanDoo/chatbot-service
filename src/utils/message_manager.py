@@ -36,7 +36,7 @@ class MessageSession:
             self.cleanup_func(self.sender)
 
 class LLMHistoryManager:
-    def __init__(self, filepath="logs/llm_history.json"):
+    def __init__(self, filepath="data/llm_history.json"):
         self.filepath = filepath
         self.histories = self._load_histories()
 
@@ -77,7 +77,7 @@ class LLMHistoryManager:
             self._save_histories()
 
 class ChatHistoryManager:
-    def __init__(self, filepath="logs/chat_history.json"):
+    def __init__(self, filepath="data/chat_history.json"):
         self.filepath = filepath
         self.histories = self._load_histories()
 

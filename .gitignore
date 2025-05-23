@@ -50,3 +50,7 @@ Thumbs.db
 # Public Folder
 /public/*
 !.gitkeep
+
+# Chat History
+data/chat_history.json
+data/llm_history.json
