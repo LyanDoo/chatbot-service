@@ -200,7 +200,8 @@ class MilvusSearch:
                 similarity_score = self.calculate_score(distance)
 
                 # Only show (Kosong) for out of stock items
-                stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
+                # stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
+                stock_display = ""
 
                 final_results.append({
                     "kode": result.get("kode", ""),

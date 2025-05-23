@@ -152,7 +152,7 @@ class AIAssistant:
             self.complete_prompt_cs
         )
 
-        print(f"prompt: {self.complete_prompt_cs}")
+        # print(f"prompt: {self.complete_prompt_cs}")
 
         self.complete_prompt_cs.append({
             'role': 'assistant',
@@ -262,6 +262,7 @@ ikuti perintah saya diatas, JANGAN memberikan rekomendasi kosong, dan JANGAN ber
 Tugasmu adalah mendeteksi apa sebenarnya yang ingin diminta customer. Berikut adalah list lengkapnya
 'recommendation'= Customer ingin meminta rekomendasi produk tertentu
 'direct_search'=Customer ingin mencari produk tertentu/ secara eksplisit menyebut nama produk tertentu
+'multiple_product_order'=customer menyebutkan secara ekplist 2 produk atau lebih (beserta kuantitasnya kalo ada)
 'lain_lain'= Customer belum jelas apa yang diinginkan
 Format jawaban yang kamu jawab adalah seperti dibawah
 recommendation
@@ -309,6 +310,37 @@ berikut promptnya
             "content": llm_detect_object_response
         })
         return json.loads(llm_detect_object_response)
+
+    def infer_object_to_purchase_without_context(self, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": """
+Tugasmu adalah menebak customer ingin beli produk apa.
+
+misalnya input prompt customer adalah
+--oli motul 300v 15 botol dan oli castrol power1 scoot 10 botol
+maka format responnya adalah dalam bentuk json sperti ini:
+{
+    "Oli Motul 300V" : 15,
+    "Oli Castrol Power1 Scoot" : 10
+}
+Jika jumlah tidak diketahui tulis 1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
+jangan tambah informasi apapun.
+Berikut adalah prompt customer
+'""" + user_input + """'"""
+        })
+        llm_infer_response = self.call_openrouter_with_retry(
+
+            MODEL,
+            self.complete_prompt_task
+        )
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content": llm_infer_response
+        })
+        print('llm infer response: \n', llm_infer_response)
+        return json.loads(llm_infer_response)
 
     def infer_object_to_purchase(self, user_input, context):
         self.complete_prompt_task.append({

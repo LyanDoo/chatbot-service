@@ -90,6 +90,54 @@ def handle_user_input(sender: str, text: str):
                     "data": {"results": searcher.last_recommendations}
                 }
             send_whatsapp_message(sender, msg, chat_history_manager)
+        elif user_intent == 'multiple_product_order':
+            print("masuk multiple order")
+            order_items = []
+            invalid_orders = []
+            entity = searcher.ai_assistant.infer_object_to_purchase_without_context(text)
+            print(entity)
+            for nama_barang, qty in entity.items():
+                match_item = searcher.search(nama_barang)[0]
+                nama = match_item["nama_barang"]
+                current_stock = match_item.get('stok', 0)
+                if current_stock == 0:
+                    invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                    continue
+
+                if current_stock < 5 and qty > current_stock:
+                    invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                    continue
+
+                if qty > current_stock:
+                    invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                    continue
+
+                send_whatsapp_message(sender, f"👍 {address_name} memilih: {match_item['nama_barang']} sejumlah {qty} buah",
+                                      chat_history_manager)
+                match_item['jumlah_beli'] = qty
+                order_items.append(match_item)
+            if invalid_orders:
+                msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
+                msg += "\n".join(invalid_orders)
+                msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+                send_whatsapp_message(sender, msg, chat_history_manager)
+                if not order_items:  # If no valid orders
+                    return
+            send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
+                                  chat_history_manager)
+            send_whatsapp_message(sender,
+                                  f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                                  chat_history_manager)
+            send_whatsapp_message(sender,
+                                  f"Boleh minta nama, email dan nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa",
+                                  chat_history_manager)
+            user_state[sender] = {
+                "state": STATE_PERSONAL_DATA,
+                "data": {
+                    "order_items": order_items
+                }
+        }
+
         elif user_intent == 'direct_search':
             parsed_items, leftover_lines = searcher.parse_bulk_input(text)
             print('parsed items: ', parsed_items)
