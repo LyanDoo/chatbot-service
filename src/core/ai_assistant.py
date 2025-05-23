@@ -369,17 +369,19 @@ Berikut adalah contextnya
 Berikut adalah prompt customer
 '"""+user_input+"""'"""
         })
-        llm_infer_response = self.call_openrouter_with_retry(
-
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_infer_response = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
         })
         print('llm infer response: \n', llm_infer_response)
-        return json.loads(llm_infer_response)
+
+        try:
+            return json.loads(llm_infer_response)
+        except json.JSONDecodeError as e:
+            logger.error(f"❌ Failed to parse LLM response into JSON: {e}")
+            logger.error(f"Raw response: {llm_infer_response}")
+            return {}
 
     def infer_personal_data(self, user_input):
         self.complete_prompt_task.append({
