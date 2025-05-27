@@ -93,15 +93,20 @@ def handle_user_input(sender: str, text: str):
                 }
             send_whatsapp_message(sender, msg, chat_history_manager)
         elif user_intent == 'multiple_product_order':
-            print("masuk multiple order")
             order_items = []
             invalid_orders = []
+            order_not_detail = []
             entity = searcher.ai_assistant.infer_object_to_purchase_without_context(text)
             print(entity)
             for nama_barang, qty in entity.items():
-                match_item = searcher.search(nama_barang)[0]
-                nama = match_item["nama_barang"]
-                current_stock = match_item.get('stok', 0)
+                match_item = searcher.search(nama_barang)
+                top_result = match_item[0]
+                if top_result['similarity'] < 90.:
+                    order_not_detail.append((nama_barang, match_item))
+                    continue
+
+                nama = top_result["nama_barang"]
+                current_stock = top_result.get('stok', 0)
                 if current_stock == 0:
                     invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
                     continue
@@ -114,10 +119,10 @@ def handle_user_input(sender: str, text: str):
                     invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
                     continue
 
-                send_whatsapp_message(sender, f"👍 {address_name} memilih: {match_item['nama_barang']} sejumlah {qty} buah",
+                send_whatsapp_message(sender, f"👍 {address_name} memilih: {top_result['nama_barang']} sejumlah {qty} buah",
                                       chat_history_manager)
-                match_item['jumlah_beli'] = qty
-                order_items.append(match_item)
+                top_result['jumlah_beli'] = qty
+                order_items.append(OrderItem(product=top_result, quantity=qty))
             if invalid_orders:
                 msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
                 msg += "\n".join(invalid_orders)
@@ -125,6 +130,24 @@ def handle_user_input(sender: str, text: str):
                 send_whatsapp_message(sender, msg, chat_history_manager)
                 if not order_items:  # If no valid orders
                     return
+            if order_not_detail:
+                send_whatsapp_message(sender,
+                                      f"Haii {address_name},\n"
+                                      f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                      chat_history_manager)
+                products_list = ""
+                for counter, item in enumerate(order_not_detail[0][1]):
+                    products_list += f"{counter + 1}. {item['nama_barang']}\n"
+                send_whatsapp_message(sender, products_list, chat_history_manager)
+                send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+                user_state[sender] = {
+                    "state": STATE_MULTIPLE_PRODUCT_DETAIL_ORDER,
+                    "data": {
+                        "order_not_detail": order_not_detail,
+                        "order_items": order_items
+                    }
+                }
+                return
             send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
                                   chat_history_manager)
             send_whatsapp_message(sender,
@@ -234,7 +257,6 @@ def handle_user_input(sender: str, text: str):
         entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
         order_items = []
-
         invalid_orders = []
         for result in selected:
             nama = result['nama_barang']
@@ -255,7 +277,7 @@ def handle_user_input(sender: str, text: str):
 
             result['jumlah_beli'] = qty
             order_items.append(OrderItem(product=result, quantity=qty))
-            send_whatsapp_message(sender,f"👍 {address_name} memilih: {result['nama_barang']} sejumlah {qty} buah", chat_history_manager)
+            send_whatsapp_message(sender,f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
 
         if invalid_orders:
             msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
@@ -347,6 +369,59 @@ def handle_user_input(sender: str, text: str):
         handle_user_input(sender, "__next__")
         return
 
+    elif current_state == STATE_MULTIPLE_PRODUCT_DETAIL_ORDER:
+        logger.info('STATE: STATE_MULTIPLE_PRODUCT_DETAIL_ORDER')
+        order_items = data['order_items'] if data['order_items'] else []
+        order_not_detail = data['order_not_detail']
+        print(order_not_detail)
+        products = order_not_detail[0][1]
+        print('Products: \n', products)
+        context = ""
+        for counter, product in enumerate(products):
+            context += f'{str(counter+1)}. {product['nama_barang']}\n'
+        entity = searcher.ai_assistant.infer_object_to_purchase(text, context)
+        selected = [product for product in products if product['nama_barang'] in list(entity.keys())]
+        for result in selected:
+            nama = result['nama_barang']
+            qty = entity.get(nama, 1)
+            order_items.append(OrderItem(product=result, quantity=qty))
+            send_whatsapp_message(sender,f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
+        order_not_detail.pop(0)
+        if order_not_detail:
+            print(order_not_detail)
+            send_whatsapp_message(sender,
+                                  f"Haii {address_name},\n"
+                                  f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                  chat_history_manager)
+            products_list = ""
+            for counter, item in enumerate(order_not_detail[0][1]):
+                products_list += f"{str(counter + 1)}. {item['nama_barang']}\n"
+            send_whatsapp_message(sender,  products_list, chat_history_manager)
+            send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            user_state[sender] = {
+                "state": STATE_MULTIPLE_PRODUCT_DETAIL_ORDER,
+                "data": {
+                    "order_not_detail": order_not_detail,
+                    "order_items": order_items
+                }
+            }
+            return
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
+                              chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                              chat_history_manager)
+        # send_whatsapp_message(sender,
+        #                       f"Boleh minta nama, email dan nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa",
+        #                       chat_history_manager)
+        user_state[sender] = {
+            "state": STATE_PERSONAL_DATA,
+            "data": {
+                "order_items": order_items
+            }
+        }
+        handle_user_input(sender, "__next__")
+        return
 
     elif current_state == STATE_DIRECT_SEARCH_QTY:
         logger.info('STATE: STATE_DIRECT_SEARCH_QTY')
