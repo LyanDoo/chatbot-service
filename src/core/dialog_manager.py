@@ -102,7 +102,7 @@ def handle_user_input(sender: str, text: str):
                 match_item = searcher.search(nama_barang)
                 top_result = match_item[0]
                 if top_result['similarity'] < 90.:
-                    order_not_detail.append((nama_barang, match_item))
+                    order_not_detail.append((nama_barang, qty, match_item))
                     continue
 
                 nama = top_result["nama_barang"]
@@ -132,11 +132,11 @@ def handle_user_input(sender: str, text: str):
                     return
             if order_not_detail:
                 send_whatsapp_message(sender,
-                                      f"Haii {address_name},\n"
+                                      f"{address_name},\n"
                                       f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
                                       chat_history_manager)
                 products_list = ""
-                for counter, item in enumerate(order_not_detail[0][1]):
+                for counter, item in enumerate(order_not_detail[0][2]):
                     products_list += f"{counter + 1}. {item['nama_barang']}\n"
                 send_whatsapp_message(sender, products_list, chat_history_manager)
                 send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
@@ -374,7 +374,7 @@ def handle_user_input(sender: str, text: str):
         order_items = data['order_items'] if data['order_items'] else []
         order_not_detail = data['order_not_detail']
         print(order_not_detail)
-        products = order_not_detail[0][1]
+        products = order_not_detail[0][2]
         print('Products: \n', products)
         context = ""
         for counter, product in enumerate(products):
@@ -383,10 +383,11 @@ def handle_user_input(sender: str, text: str):
         selected = [product for product in products if product['nama_barang'] in list(entity.keys())]
         for result in selected:
             nama = result['nama_barang']
-            qty = entity.get(nama, 1)
+            qty = order_not_detail[0][1]
             order_items.append(OrderItem(product=result, quantity=qty))
             send_whatsapp_message(sender,f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
         order_not_detail.pop(0)
+        data['order_items'] = order_items
         if order_not_detail:
             print(order_not_detail)
             send_whatsapp_message(sender,
@@ -394,31 +395,58 @@ def handle_user_input(sender: str, text: str):
                                   f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
                                   chat_history_manager)
             products_list = ""
-            for counter, item in enumerate(order_not_detail[0][1]):
+            for counter, item in enumerate(order_not_detail[0][2]):
                 products_list += f"{str(counter + 1)}. {item['nama_barang']}\n"
             send_whatsapp_message(sender,  products_list, chat_history_manager)
             send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            data['order_not_detail'] = order_not_detail
             user_state[sender] = {
                 "state": STATE_MULTIPLE_PRODUCT_DETAIL_ORDER,
-                "data": {
-                    "order_not_detail": order_not_detail,
-                    "order_items": order_items
-                }
+                "data": data
             }
             return
+
+        if 'personal_data' in data:
+            first_name = data['personal_data']["customer_name"].split()[0]
+            subtotal = sum(i.line_total for i in data["order_items"])
+            tax = subtotal * Decimal('0.1')
+            total = subtotal + tax
+
+            summary = f"Ini detail pesanannya ya:\n\n"
+            summary += "\n".join([
+                f"• {i.product['nama_barang']}\n"
+                f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
+                for i in data["order_items"]
+            ])
+            order_summary = summary
+            summary += f"\n\n" \
+                       f"Rincian biaya:\n" \
+                       f"Subtotal: Rp{subtotal:,}\n" \
+                       f"Pajak (10%): Rp{tax:,}\n" \
+                       f"---------------------------\n" \
+                       f"Total: Rp{total:,}"
+
+            send_whatsapp_message(sender, summary, chat_history_manager)
+            send_whatsapp_message(sender,
+                                  f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
+                                  chat_history_manager
+                                  )
+            data['order_summary'] = order_summary
+            user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
+            user_state[sender] = {
+                "state": STATE_CONFIRMATION,
+                "data": data
+            }
+            return
+
         send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
                               chat_history_manager)
         send_whatsapp_message(sender,
                               f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
                               chat_history_manager)
-        # send_whatsapp_message(sender,
-        #                       f"Boleh minta nama, email dan nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa",
-        #                       chat_history_manager)
         user_state[sender] = {
             "state": STATE_PERSONAL_DATA,
-            "data": {
-                "order_items": order_items
-            }
+            "data": data
         }
         handle_user_input(sender, "__next__")
         return
@@ -969,6 +997,7 @@ def handle_user_input(sender: str, text: str):
                 f"  {i.quantity} pcs x Rp{i.line_total//i.quantity:,} = Rp{i.line_total:,}"
                 for i in data["order_items"]
             ])
+        order_summary = summary
         summary += f"\n\n" \
             f"Rincian biaya:\n" \
             f"Subtotal: Rp{subtotal:,}\n" \
@@ -978,18 +1007,19 @@ def handle_user_input(sender: str, text: str):
 
         send_whatsapp_message(sender, summary, chat_history_manager)
         send_whatsapp_message(sender,
-            f"Pesanannya sudah benar {address_name} {first_name}? 😊\n\n"
-            "Kalau sudah sesuai, silakan ketik 'yes' untuk konfirmasi pesanan\n"
-            "Atau ketik 'no' kalau mau dibatalkan/diubah ya",
+            f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
             chat_history_manager
         )
+        data['order_summary'] = order_summary
         user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
+
     elif current_state == STATE_CONFIRMATION:
         logger.info('STATE: STATE_CONFIRMATION')
-        # Use AI assistant to detect yes/no intent
-        response_intent = searcher.ai_assistant.detect_yes_or_no(text)
+        order_summary = data['order_summary']
+        response = searcher.ai_assistant.infer_confirmation_purchase(order_summary, text)
+        print('Response: \n', response)
 
-        if response_intent == "yes":  # Will match various forms of confirmation
+        if response['intent'] == "confirm":
             customer_info = {
                 "name": data['personal_data']["customer_name"],
                 "email": data['personal_data']['customer_email'],
@@ -1021,7 +1051,7 @@ def handle_user_input(sender: str, text: str):
                     "Bisa tolong ulangi pesanannya? 😊",
                     chat_history_manager
                 )
-        elif response_intent == "no":  # Will match various forms of rejection
+        elif response['intent'] == "cancel":
             first_name = data['personal_data']["customer_name"].split()[0]
             send_whatsapp_message(
                 sender,
@@ -1030,6 +1060,14 @@ def handle_user_input(sender: str, text: str):
                 chat_history_manager
             )
             user_state[sender] = {"state": STATE_INITIAL, "data": {"greeted": True}}
+        elif response['intent'] == "modify":
+            data['modified_order'] = response['modifications']
+            user_state[sender] = {
+                "state": STATE_MODIFY_ORDER,
+                "data": data
+            }
+            handle_user_input(sender, "__next__")
+            return
         else:  # Handle unclear responses
             first_name = data['personal_data']["customer_name"].split()[0]
             send_whatsapp_message(
@@ -1041,6 +1079,93 @@ def handle_user_input(sender: str, text: str):
             )
             # Keep the same state to wait for clear confirmation
             user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
+
+    elif current_state == STATE_MODIFY_ORDER:
+        logger.info('STATE: STATE_MODIFY_ORDER')
+        modified_order = data['modified_order']
+        order_items = []
+        order_not_detail = []
+        invalid_orders = []
+        for nama_barang, qty in modified_order.items():
+            match_item = searcher.search(nama_barang)
+            top_result = match_item[0]
+            if top_result['similarity'] < 90.:
+                order_not_detail.append((nama_barang, qty, match_item))
+                continue
+
+            nama = top_result["nama_barang"]
+            current_stock = top_result.get('stok', 0)
+            if current_stock == 0:
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+            top_result['jumlah_beli'] = qty
+            order_items.append(OrderItem(product=top_result, quantity=qty))
+        data['order_items'] = order_items
+        if invalid_orders:
+            msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg, chat_history_manager)
+            if not order_items:  # If no valid orders
+                return
+        if order_not_detail:
+            send_whatsapp_message(sender,
+                                  f"{address_name},\n"
+                                  f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                  chat_history_manager)
+            products_list = ""
+            for counter, item in enumerate(order_not_detail[0][2]):
+                products_list += f"{counter + 1}. {item['nama_barang']}\n"
+            send_whatsapp_message(sender, products_list, chat_history_manager)
+            send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            data["order_not_detail"] = order_not_detail
+            user_state[sender] = {
+                "state": STATE_MULTIPLE_PRODUCT_DETAIL_ORDER,
+                "data": data
+            }
+            return
+        user_state[sender] = {
+            "state": STATE_CONFIRMATION,
+            "data": data
+        }
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina rubah ya 😊",
+                              chat_history_manager)
+
+        first_name = data['personal_data']["customer_name"].split()[0]
+        subtotal = sum(i.line_total for i in data["order_items"])
+        tax = subtotal * Decimal('0.1')
+        total = subtotal + tax
+
+        summary = f"iIni detail pesanannya ya:\n\n"
+        summary += "\n".join([
+            f"• {i.product['nama_barang']}\n"
+            f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
+            for i in data["order_items"]
+        ])
+        order_summary = summary
+        summary += f"\n\n" \
+                   f"Rincian biaya:\n" \
+                   f"Subtotal: Rp{subtotal:,}\n" \
+                   f"Pajak (10%): Rp{tax:,}\n" \
+                   f"---------------------------\n" \
+                   f"Total: Rp{total:,}"
+
+        send_whatsapp_message(sender, summary, chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
+                              chat_history_manager
+                              )
+        data['order_summary'] = order_summary
+        user_state[sender] = {"state": STATE_CONFIRMATION, "data": data}
+        return
 
     elif current_state == STATE_DONE:
         logger.info('STATE: STATE_DONE')

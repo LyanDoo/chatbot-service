@@ -407,6 +407,83 @@ Berikut adalah input promptnya
         })
         return json.loads(llm_infer_response)
 
+    def infer_confirmation_purchase(self, orders, user_input):
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": """
+Customer sudah menulis pesanannya, sekarang waktumu untuk konfirmasi kembali pesanannya customer.
+Kamu nanti akan diberikan 'data product yang sudah dipesan customer' dan 'input prompt' dari customer
+Tugas kamu adalah:
+1. Mengenali intent dari jawaban customer.
+2. Mengekstrak entitas yang disebutkan dalam jawaban customer, dan sesuaikan 'nama'nya berdasarkan data product yang sudah dipesan, kecuali jika product yang disebutkan tidak ada di data product.
+3. Kembalikan hasil dalam format JSON seperti ini:
+
+{
+  "intent": "confirm" | "reject" | "modify" | "cancel",
+  "modifications": {
+      "product name": quantity (int)
+  }
+}
+
+Penjelasan intent:
+- "confirm": jika customer mengkonfirmasi bahwa pesanan sudah benar.
+- "reject": jika customer menyatakan pesanan salah tanpa memberikan detail baru.
+- "modify": jika customer menyebutkan perubahan spesifik pada pesanan.
+
+Contoh:
+
+Contoh Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya:
+* Oli Yamalube Sport 10W-40 (4L)
+  10 pcs x Rp290,000 = Rp2,900,000
+Input: "Saya mau ganti olinya jadi oli Castrol, jumlahnya 5 botol. Yamalube tetap ada tapi 3 botol"
+Output:
+{
+  "intent": "modify",
+  "modifications": {
+      "Oli Castrol": 5,
+      "Oli Yamalube Sport 10W-40 (4L)": 3
+  }
+}
+
+Input: "Iya, pesanannya sudah benar."
+Output:
+{
+  "intent": "confirm",
+  "modifications": {}
+}
+
+Input: "Bukan, itu bukan pesanan saya."
+Output:
+{
+  "intent": "reject",
+  "modifications": {}
+}
+
+notes, jika dari user bilang tidak jadi ke suatu produk, tidak usah ditambahkan ke dictionary 'modifications' produk tersebut.
+jadi susunan isi 'modifications'nya adalah key yang berupa nama detail dari produk dan berisi kuantitasnya berupa int.
+JANGAN SALAH YA.  
+notes lagi, jika seandainya user ingin menambahkan suatu produk lain, cukup tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya 1 jika customer tidak menyertakan), produk sisanya pertahankan di dalam 'modifications'
+Jika customer ingin menambahkan produk, intentnya tetap 'modify'
+Sekarang, jawab dengan format JSON diatas, JANGAN TAMBAH APAPUN SELAIN SEPERTI FORMAT DIATAS:
+Berikut adalah data product yang dipesan customer
+'"""+orders+"""""'
+
+Berikut adalah user input dari customer
+'"""+user_input+"""'
+"""
+        })
+        llm_infer_response = self.call_openrouter_with_retry(
+            MODEL,
+            self.complete_prompt_task
+        )
+        print(llm_infer_response)
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content": llm_infer_response
+        })
+        return json.loads(llm_infer_response)
+
     def detect_yes_or_no(self, input_text):
         input_text = input_text.lower()
         yes_list = [
