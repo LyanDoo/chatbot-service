@@ -1104,7 +1104,7 @@ def handle_user_input(sender: str, text: str):
         tax = subtotal * Decimal('0.1')
         total = subtotal + tax
 
-        summary = f"iIni detail pesanannya ya:\n\n"
+        summary = f"ini detail pesanannya ya:\n\n"
         summary += "\n".join([
             f"• {i.product['nama_barang']}\n"
             f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
