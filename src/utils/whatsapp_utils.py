@@ -43,7 +43,6 @@ def send_whatsapp_message(recipient: str, message: str, chatbot_history_manager:
 
     return response_data
 
-
 def send_whatsapp_pdf(recipient: str, filepath: str, filename: str, message: str) -> dict:
     headers = {
         "Authorization": f"Bearer {ACCESS_TOKEN}",

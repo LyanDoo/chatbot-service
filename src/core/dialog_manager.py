@@ -132,7 +132,7 @@ def handle_user_input(sender: str, text: str):
                     return
             if order_not_detail:
                 send_whatsapp_message(sender,
-                                      f"{address_name},\n"
+                                      f"{address_name}, "
                                       f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
                                       chat_history_manager)
                 products_list = ""
@@ -148,7 +148,7 @@ def handle_user_input(sender: str, text: str):
                     }
                 }
                 return
-            send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
+            send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊",
                                   chat_history_manager)
             send_whatsapp_message(sender,
                                   f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
@@ -287,7 +287,7 @@ def handle_user_input(sender: str, text: str):
             if not order_items:  # If no valid orders
                 return
 
-        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊", chat_history_manager)
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊", chat_history_manager)
         send_whatsapp_message(sender, f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa", chat_history_manager)
         # if cust_name:
         #     send_whatsapp_message(sender,f"Boleh minta nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa", chat_history_manager)
@@ -346,7 +346,7 @@ def handle_user_input(sender: str, text: str):
             send_whatsapp_message(sender, msg, chat_history_manager)
             if not order_items:  # If no valid orders
                 return
-        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊", chat_history_manager)
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊", chat_history_manager)
         send_whatsapp_message(sender,
                               f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
                               chat_history_manager)
@@ -391,7 +391,7 @@ def handle_user_input(sender: str, text: str):
         if order_not_detail:
             print(order_not_detail)
             send_whatsapp_message(sender,
-                                  f"Haii {address_name},\n"
+                                  f"{address_name}, "
                                   f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
                                   chat_history_manager)
             products_list = ""
@@ -439,7 +439,7 @@ def handle_user_input(sender: str, text: str):
             }
             return
 
-        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina catat ya 😊",
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊",
                               chat_history_manager)
         send_whatsapp_message(sender,
                               f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
@@ -825,7 +825,7 @@ def handle_user_input(sender: str, text: str):
                 f"• Email: {personal_data['customer_email']}\n"
                 f"• No. WhatsApp: {personal_data['customer_phone_number']}\n\n"
                 # "Apakah data ini sudah benar semua? 😊 (balas iya atau sebutkan bagian yang salah)"
-                "Apakah data ini sudah benar semua? (iya atau tidak)"
+                "Apakah data ini sudah benar semua?"
             ))
             return
 
@@ -839,46 +839,6 @@ def handle_user_input(sender: str, text: str):
             missing.append("nomor WhatsApp")
 
         send_whatsapp_message(sender, f"Boleh minta {', dan '.join(missing)} {address_name}? 😊")
-
-    # elif current_state == STATE_CUSTOMER_EMAIL:
-    #     logger.info('STATE: STATE_CUSTOMER_EMAIL')
-    #     data["personal_data"]['customer_email'] = text.strip()
-    #     if 'customer_name' not in data['personal_data']:
-    #         send_whatsapp_message(sender, "Boleh minta nama kakak?")
-    #         user_state[sender] = {
-    #             "state": STATE_CUSTOMER_NAME,
-    #             "data": data
-    #         }
-    #     if 'customer_phone_number' not in data['personal_data']:
-    #         send_whatsapp_message(sender, "Boleh minta nomor WhatsApp Kakak yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya")
-    #         user_state[sender] = {
-    #             "state": STATE_CUSTOMER_NUMBER,
-    #             "data": data
-    #         }
-    #     first_name = data['personal_data']["customer_name"].split()[0]
-    #     user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
-    #     send_whatsapp_message(sender, f"Terima kasih Kak {first_name}! 😊\n\n")
-    #     return True
-
-    # elif current_state == STATE_CUSTOMER_NUMBER:
-    #     logger.info('STATE: STATE_CUSTOMER_NUMBER')
-    #     data["personal_data"]['customer_phone_number'] = text.strip()
-    #     if 'customer_name' not in data['personal_data']:
-    #         send_whatsapp_message(sender, "Boleh minta nama kakak?")
-    #         user_state[sender] = {
-    #             "state": STATE_CUSTOMER_NAME,
-    #             "data": data
-    #         }
-    #     if 'customer_email' not in data['personal_data']:
-    #         send_whatsapp_message(sender, "Boleh minta email Kakak? Untuk saya kirim invoice nantinya ya")
-    #         user_state[sender] = {
-    #             "state": STATE_CUSTOMER_EMAIL,
-    #             "data": data
-    #         }
-    #     first_name = data['personal_data']["customer_name"].split()[0]
-    #     user_state[sender] = {"state": STATE_CUSTOMER_CONTACT, "data": data}
-    #     send_whatsapp_message(sender, f"Baik Kak {first_name}, satu lagi nih. Boleh minta nomor WhatsApp Kak {first_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya ya 😊")
-    #     return True
     
     elif current_state == STATE_PERSONAL_VERIFY:
         logger.info("STATE: STATE_PERSONAL_VERIFY")
@@ -1118,7 +1078,7 @@ def handle_user_input(sender: str, text: str):
                 return
         if order_not_detail:
             send_whatsapp_message(sender,
-                                  f"{address_name},\n"
+                                  f"{address_name}, "
                                   f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
                                   chat_history_manager)
             products_list = ""
@@ -1136,7 +1096,7 @@ def handle_user_input(sender: str, text: str):
             "state": STATE_CONFIRMATION,
             "data": data
         }
-        send_whatsapp_message(sender, f"Baik {address_name}, pesanan {address_name} sudah Davina rubah ya 😊",
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina rubah ya 😊",
                               chat_history_manager)
 
         first_name = data['personal_data']["customer_name"].split()[0]

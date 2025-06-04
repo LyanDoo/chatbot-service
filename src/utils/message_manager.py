@@ -2,7 +2,7 @@ import json
 import os
 from threading import Timer
 
-TIMEOUT = 5
+TIMEOUT = 8
 
 class MessageSession:
     def __init__(self, sender, handler_func, cleanup_func=None, timeout=TIMEOUT):
@@ -25,7 +25,7 @@ class MessageSession:
 
     def process_messages(self):
         full_text = "\n".join(self.messages)
-        print(f"[Session] Proses pesan dari {self.sender}: {full_text}")
+        print(f"[Session] Proses pesan dari {self.sender}: \n{full_text}")
         skip_prompt = self.handler_func(self.sender, full_text)
         while skip_prompt:
             skip_prompt = self.handler_func(self.sender, full_text)
