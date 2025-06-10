@@ -26,9 +26,9 @@ class MessageSession:
     def process_messages(self):
         full_text = "\n".join(self.messages)
         print(f"[Session] Proses pesan dari {self.sender}: \n{full_text}")
-        skip_prompt = self.handler_func(self.sender, full_text)
+        skip_prompt = self.handler_func(full_text, self.sender)
         while skip_prompt:
-            skip_prompt = self.handler_func(self.sender, full_text)
+            skip_prompt = self.handler_func(full_text, self.sender)
         self.messages.clear()
         self.timer = None
 

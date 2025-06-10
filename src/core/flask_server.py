@@ -1,17 +1,18 @@
 import sys
 import os
-from flask import Flask, request, send_from_directory
+from flask import Flask, request
 from src.utils.message_manager import MessageSession
+from src.core.dialog_manager import DialogManager
 
 # Tambahkan path ke direktori root project CHATBOT_AI
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-
-from src.core.dialog_manager import handle_user_input
 
 app = Flask(__name__, static_folder=os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public")))
 
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
 sessions = {}
+
+dialog_manager = DialogManager()
 
 def cleanup_session(sender):
     if sender in sessions:
@@ -50,7 +51,7 @@ def webhook():
                 if not session:
                     session = MessageSession(
                         sender=sender,
-                        handler_func=handle_user_input,
+                        handler_func=dialog_manager.handle_input,
                         cleanup_func=cleanup_session
                     )
                     sessions[sender] = session

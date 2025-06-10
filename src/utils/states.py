@@ -1,21 +1,580 @@
-STATE_INITIAL = "initial"
-STATE_ADDRESS_NAME = "address_name"
-STATE_DIRECT_SEARCH = "direct_search"
-STATE_DIRECT_SEARCH_QTY = "direct_search_qty"
-STATE_RECOMMENDATION = "recommendation"
-STATE_UNCERTAIN_ITEM = "uncertain_item"
-STATE_QUANTITY = "quantity"
-STATE_ADD_MORE = "add_more"
-STATE_COLLECT_DATA = "collect_data"
-STATE_CUSTOMER_NAME = "customer_name"
-STATE_CUSTOMER_EMAIL = "customer_email"
-STATE_CUSTOMER_CONTACT = "customer_contact"
-STATE_PERSONAL_VERIFY = "personal_verify"
-STATE_PERSONAL_DATA_COLLECTION = "personal_data_collection"
-STATE_CONFIRMATION = "confirmation"
-STATE_PERSONAL_DATA = "personal_data"
-STATE_CUSTOMER_NUMBER = "customer_number"
-STATE_DONE = "done"
-STATE_ZERO = "zero"
-STATE_MULTIPLE_PRODUCT_DETAIL_ORDER = "multiple_product_detail_order"
-STATE_MODIFY_ORDER = "modify_order"
+from decimal import Decimal
+from src.core.milvus_search import OrderItem
+from src.utils.api_client import upsert_user, get_user
+from src.utils.whatsapp_utils import send_whatsapp_message, send_whatsapp_pdf
+from src.utils.message_manager import ChatHistoryManager
+from src.utils.utility import get_valid_string
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[logging.FileHandler("dialog_manager.log"), logging.StreamHandler()]
+)
+logger = logging.getLogger("dialog_manager")
+chat_history_manager = ChatHistoryManager()
+
+class State:
+    def __init__(self, dialog_manager):
+        self.dialog_manager = dialog_manager
+    def handle(self, user_input, sender):
+        raise NotImplementedError
+
+class OpeningState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: OPENING STATE')
+        if not self.dialog_manager.context.is_greeted:
+            self.dialog_manager.profile_initialization(sender)
+            if not self.dialog_manager.context.user_profile.get('address_name'):
+                send_whatsapp_message(sender, "Halo Kak, biasanya saya panggilnya gimana nih? (Contoh: Kak, Mas, Mbak)")
+                self.dialog_manager.set_state(AddressNameState(self.dialog_manager))
+                return
+            welcome = self.dialog_manager.searcher.ai_assistant.introduction(self.dialog_manager.context.user_profile)
+            send_whatsapp_message(sender, welcome)
+            self.dialog_manager.context.is_greeted = True
+            self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
+            return
+        else:
+            send_whatsapp_message(sender, "Halo Kak, ada yang bisa Davina bantu lagi?")
+            self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
+
+class AddressNameState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: ADDRESS_NAME STATE')
+        address_name = user_input.strip().title()
+        upsert_user(sender, "address_name", address_name)
+
+        # Simpan juga di local state agar langsung bisa dipakai
+        self.dialog_manager.context.user_profile.setdefault("user_profile", {})["address_name"] = address_name
+
+        welcome = self.dialog_manager.searcher.ai_assistant.introduction(self.dialog_manager.context.user_profile)
+        send_whatsapp_message(sender, welcome)
+
+        self.dialog_manager.context.is_greeted = True
+        self.dialog_manager.set_state(OpeningState(self.dialog_manager))  # tetap di initial untuk proses intent selanjutnya
+        return
+
+class InitialIntentDetectionState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: INITIAL_INTENT STATE')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        user_intent = self.dialog_manager.searcher.ai_assistant.detect_intent(user_input)
+        if user_intent == 'recommendation':
+            send_whatsapp_message(sender, f"Oke, sebentar yaa {address_name}. Davina carikan rekomendasinyaa",
+                                  chat_history_manager)
+            self.dialog_manager.set_state(RecommendationState(self.dialog_manager))
+            self.dialog_manager.handle_input(user_input, sender)
+        elif user_intent == 'multiple_product_order':
+            send_whatsapp_message(sender,
+                                  f"Oke, sebentar yaa {address_name}. Davina carikan produknyaa",
+                                  chat_history_manager)
+            self.dialog_manager.set_state(MultipleProductsOrderState(self.dialog_manager))
+            self.dialog_manager.handle_input(user_input, sender)
+        else:
+            send_whatsapp_message(
+                sender,
+                f"Waduh, maaf ya {address_name}! Davina tidak mengerti dan tidak bisa melakukan itu. Bisa tolong chat lagi {address_name}?",
+                chat_history_manager
+            )
+
+class RecommendationState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: RECOMMENDATION STATE')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        invalid_orders = []
+        msg, results = self.dialog_manager.searcher.get_oil_recommendation(user_input)
+        self.dialog_manager.context.last_recommendation = results
+        if self.dialog_manager.searcher.last_recommendations:
+            send_whatsapp_message(sender, msg, chat_history_manager)
+        else:
+            send_whatsapp_message(sender,
+                                  "Maaf aku ga nemuin produknya nih, ada produk lain yang mau Davina rekomendasi?",
+                                  chat_history_manager)
+
+        context = ""
+        for count, result in enumerate(results):
+            stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
+            context += str(count + 1) + ". " + result["nama_barang"] + stock_display + "\n"
+        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase(user_input, context)
+        selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
+
+        for result in selected:
+            nama = result['nama_barang']
+            qty = entity.get(nama, 1)
+            current_stock = result.get('stok', 0)
+
+            if current_stock == 0:
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+
+            result['jumlah_beli'] = qty
+            self.dialog_manager.context.cart_items.append(OrderItem(product=result, quantity=qty))
+            send_whatsapp_message(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
+
+        if invalid_orders:
+            msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg, chat_history_manager)
+            if not self.dialog_manager.context.cart_items:  # If no valid orders
+                return
+
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊", chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                              chat_history_manager)
+        # if cust_name:
+        #     send_whatsapp_message(sender,f"Boleh minta nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa", chat_history_manager)
+        # else:
+        #     send_whatsapp_message(sender,f"Boleh minta nama, email dan nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa", chat_history_manager)
+
+        self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
+        self.dialog_manager.handle_input('__next__', sender)
+        return
+
+class MultipleProductsOrderState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: MULTIPLE_PRODUCT_ORDER')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        order_items = []
+        invalid_orders = []
+        order_not_detail = []
+        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase_without_context(user_input)
+        print(entity)
+        for nama_barang, qty in entity.items():
+            match_item = self.dialog_manager.searcher.search(nama_barang)
+            top_result = match_item[0]
+            if top_result['similarity'] < 90.:
+                order_not_detail.append((nama_barang, qty, match_item))
+                continue
+
+            nama = top_result["nama_barang"]
+            current_stock = top_result.get('stok', 0)
+            if current_stock == 0:
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+
+            send_whatsapp_message(sender, f"👍 {address_name} memilih: {top_result['nama_barang']} sejumlah {qty} buah",
+                                  chat_history_manager)
+            top_result['jumlah_beli'] = qty
+            order_items.append(OrderItem(product=top_result, quantity=qty))
+        if invalid_orders:
+            msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg, chat_history_manager)
+            if not order_items:  # If no valid orders
+                return
+        self.dialog_manager.context.cart_items = order_items
+        if order_not_detail:
+            send_whatsapp_message(sender,
+                                  f"{address_name}, "
+                                  f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                  chat_history_manager)
+            products_list = ""
+            for counter, item in enumerate(order_not_detail[0][2]):
+                products_list += f"{counter + 1}. {item['nama_barang']}\n"
+            send_whatsapp_message(sender, products_list, chat_history_manager)
+            send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            self.dialog_manager.context.ambiguous_product_query = order_not_detail
+            self.dialog_manager.set_state(PerProductQueryState(self.dialog_manager))
+
+            return
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊",
+                              chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                              chat_history_manager)
+
+        self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
+        self.dialog_manager.handle_input('__next__', sender)
+        return
+
+class PerProductQueryState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: PER_PRODUCT_QUERY')
+        order_items = self.dialog_manager.context.cart_items if self.dialog_manager.context.cart_items else []
+        order_not_detail = self.dialog_manager.context.ambiguous_product_query
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        print(order_not_detail)
+        products = order_not_detail[0][2]
+        print('Products: \n', products)
+        context = ""
+        for counter, product in enumerate(products):
+            context += f'{str(counter + 1)}. {product['nama_barang']}\n'
+        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase(user_input, context)
+        selected = [product for product in products if product['nama_barang'] in list(entity.keys())]
+        for result in selected:
+            nama = result['nama_barang']
+            qty = order_not_detail[0][1]
+            order_items.append(OrderItem(product=result, quantity=qty))
+            send_whatsapp_message(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
+        order_not_detail.pop(0)
+        self.dialog_manager.context.cart_items = order_items
+        if order_not_detail:
+            print(order_not_detail)
+            send_whatsapp_message(sender,
+                                  f"{address_name}, "
+                                  f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                  chat_history_manager)
+            products_list = ""
+            for counter, item in enumerate(order_not_detail[0][2]):
+                products_list += f"{str(counter + 1)}. {item['nama_barang']}\n"
+            send_whatsapp_message(sender, products_list, chat_history_manager)
+            send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            self.dialog_manager.context.ambiguous_product_query = order_not_detail
+            return
+
+        if  not self.dialog_manager.context.user_profile:
+            first_name = self.dialog_manager.context.user_profile['name'].split()[0]
+            subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
+            tax = subtotal * Decimal('0.1')
+            total = subtotal + tax
+
+            summary = f"Ini detail pesanannya ya:\n\n"
+            summary += "\n".join([
+                f"• {i.product['nama_barang']}\n"
+                f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
+                for i in self.dialog_manager.context.cart_items
+            ])
+            order_summary = summary
+            summary += f"\n\n" \
+                       f"Rincian biaya:\n" \
+                       f"Subtotal: Rp{subtotal:,}\n" \
+                       f"Pajak (10%): Rp{tax:,}\n" \
+                       f"---------------------------\n" \
+                       f"Total: Rp{total:,}"
+
+            send_whatsapp_message(sender, summary, chat_history_manager)
+            send_whatsapp_message(sender,
+                                  f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
+                                  chat_history_manager
+                                  )
+            self.dialog_manager.context.order_summary = order_summary
+            self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
+            return
+
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊",
+                              chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                              chat_history_manager)
+        self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
+        self.dialog_manager.handle_input('__next__', sender)
+        return
+
+class PersonalDataState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: PERSONAL_DATA_STATE')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        if not self.dialog_manager.context.user_profile:
+            user_data = get_user(sender)
+            if user_data:
+                self.dialog_manager.context.user_profile = {
+                    "name": get_valid_string(user_data.get("name")),
+                    "address_name": get_valid_string(user_data.get("address_name")),
+                    "selected_phone_number": get_valid_string(user_data.get("selected_phone_number")),
+                    "email": get_valid_string(user_data.get("email")),
+                }
+
+        # If user typed something meaningful, extract
+        if user_input.strip().lower() != "__next__":
+            extracted = self.dialog_manager.searcher.ai_assistant.infer_personal_data(user_input)
+            self.dialog_manager.context.user_profile.update(extracted)
+
+        # Check if this was a correction flow
+        if hasattr(self.dialog_manager.context, 'correction_fields'):
+            needed = self.dialog_manager.context.correction_fields
+            if not all(f in self.dialog_manager.context.user_profile for f in needed):
+                # Still missing some corrected fields
+                remaining = [f for f in needed if f not in self.dialog_manager.context.correction_fields]
+                field_map = {
+                    "name": "nama",
+                    "email": "email",
+                    "selected_phone_number": "nomor WhatsApp"
+                }
+                ask_more = [field_map[f] for f in remaining]
+                send_whatsapp_message(sender, f"Masih perlu {', dan '.join(ask_more)} yang benar ya {address_name} 😊")
+                return
+            else:
+                # All corrected fields received, go back to verification
+                del self.dialog_manager.context.correction_fields
+                self.dialog_manager.set_state(PersonalDataVerifyState(self.dialog_manager))
+                self.dialog_manager.handle_input("__next__", sender)
+                return
+
+        # Proceed if complete
+        if all(k in self.dialog_manager.context.user_profile for k in ["name", "email", "selected_phone_number"]):
+            self.dialog_manager.set_state(PersonalDataVerifyState(self.dialog_manager))
+            send_whatsapp_message(sender, (
+                f"Berikut data {address_name} yang Davina catat:\n\n"
+                f"• Nama: {self.dialog_manager.context.user_profile['name']}\n"
+                f"• Email: {self.dialog_manager.context.user_profile['email']}\n"
+                f"• No. WhatsApp: {self.dialog_manager.context.user_profile['selected_phone_number']}\n\n"
+                # "Apakah data ini sudah benar semua? 😊 (balas iya atau sebutkan bagian yang salah)"
+                "Apakah data ini sudah benar semua?"
+            ))
+            return
+
+        # Otherwise prompt what’s missing
+        missing = []
+        if 'name' not in self.dialog_manager.context.user_profile:
+            missing.append("nama")
+        if 'email' not in self.dialog_manager.context.user_profile:
+            missing.append("email")
+        if 'selected_phone_number' not in self.dialog_manager.context.user_profile:
+            missing.append("nomor WhatsApp")
+
+        send_whatsapp_message(sender, f"Boleh minta {', dan '.join(missing)} {address_name}? 😊")
+
+class PersonalDataVerifyState(State):
+    def handle(self, user_input, sender):
+        # logger.info("STATE: STATE_PERSONAL_VERIFY")
+        logger.info('STATE: PERSONAL_DATA_VERIFY')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        response = user_input.strip().lower()
+        decision = self.dialog_manager.searcher.ai_assistant.detect_yes_or_no(response)
+
+        if decision == "yes":
+            self.dialog_manager.set_state(OrderSummaryState(self.dialog_manager))
+            self.dialog_manager.handle_input("__next__", sender)
+            return
+        else:
+            # Detect multiple wrong fields
+            correction_fields = self.dialog_manager.searcher.ai_assistant.detect_wrong_fields(
+                response)  # returns list: ["customer_name", "customer_email"]
+
+            if not correction_fields:
+                send_whatsapp_message(sender,
+                                      f"Bagian mana yang tidak benar ya {address_name}? Nama, email, atau nomor WhatsApp?")
+                return
+
+            # Store correction list and go to personal data correction
+            self.dialog_manager.context.user_profile.correction_fields = correction_fields
+            self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
+
+            # Ask in 1 message what is needed
+            field_map = {
+                "name": "nama",
+                "email": "email",
+                "selected_phone_number": "nomor WhatsApp"
+
+            }
+            ask_fields = [field_map.get(f) for f in correction_fields]
+            send_whatsapp_message(sender, f"Boleh minta {', dan '.join(ask_fields)} yang benar {address_name}? 😊")
+            return
+
+class OrderSummaryState(State):
+    def handle(self, user_input, sender):
+        # logger.info('STATE: STATE_CUSTOMER_CONTACT')
+        logger.info('STATE: ORDER_SUMMARY')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        upsert_user(sender, "name", self.dialog_manager.context.user_profile['name'])
+        upsert_user(sender, "selected_phone_number", self.dialog_manager.context.user_profile['selected_phone_number'])
+        upsert_user(sender, "email", self.dialog_manager.context.user_profile['email'])
+        first_name = self.dialog_manager.context.user_profile['name'].split()[0]
+        subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
+        tax = subtotal * Decimal('0.1')
+        total = subtotal + tax
+
+        summary = f"Oke {address_name} {first_name}, ini detail pesanannya ya:\n\n"
+        summary += "\n".join([
+            f"• {i.product['nama_barang']}\n"
+            f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
+            for i in self.dialog_manager.context.cart_items
+        ])
+        order_summary = summary
+        summary += f"\n\n" \
+                   f"Rincian biaya:\n" \
+                   f"Subtotal: Rp{subtotal:,}\n" \
+                   f"Pajak (10%): Rp{tax:,}\n" \
+                   f"---------------------------\n" \
+                   f"Total: Rp{total:,}"
+
+        send_whatsapp_message(sender, summary, chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
+                              chat_history_manager
+                              )
+        self.dialog_manager.context.order_summary = order_summary
+        self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
+
+class OrderConfirmationState(State):
+    def handle(self, user_input, sender):
+        # logger.info('STATE: STATE_CONFIRMATION')
+        logger.info('STATE: ORDER_CONFIRMATION')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        order_summary = self.dialog_manager.context.order_summary
+        response = self.dialog_manager.searcher.ai_assistant.infer_confirmation_purchase(order_summary, user_input)
+        first_name = self.dialog_manager.context.user_profile['name'].split()[0]
+        print('Response: \n', response)
+
+        if response['intent'] == "confirm":
+            customer_info = {
+                "name": self.dialog_manager.context.user_profile['name'],
+                "email": self.dialog_manager.context.user_profile['email'],
+                "contact": self.dialog_manager.context.user_profile['selected_phone_number'],
+            }
+            order_data = self.dialog_manager.searcher.save_order_with_items(self.dialog_manager.context.cart_items, customer_info)
+            if order_data:
+                send_whatsapp_message(
+                    sender,
+                    f"Terima kasih {address_name} {first_name}! 🙏\n"
+                    f"Pesananmu sudah berhasil dikonfirmasi.\n"
+                    f"Order ID: {order_data['order_id']}\n\n"
+                    "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
+                    f"Tim kami akan segera menghubungi {address_name} untuk proses pembayaran ya 😊",
+                    chat_history_manager
+                )
+                send_whatsapp_pdf(
+                    sender,
+                    order_data['invoice_path'],
+                    order_data['invoice_name'],
+                    "Test Message"
+                )
+                self.dialog_manager.set_state(CompletedOrderState(self.dialog_manager))
+            else:
+                send_whatsapp_message(
+                    sender,
+                    f"Mohon maaf {address_name} {first_name}, sepertinya ada kendala teknis.\n"
+                    "Bisa tolong ulangi pesanannya? 😊",
+                    chat_history_manager
+                )
+        elif response['intent'] == "cancel":
+            send_whatsapp_message(
+                sender,
+                f"Baik {address_name} {first_name}, pesanan Davina batalkan dahulu ya.\n"
+                "Kalau butuh bantuan lagi, langsung ketik aja ya apa yang dibutuhkan 😊",
+                chat_history_manager
+            )
+            self.dialog_manager.set_state(OpeningState(self.dialog_manager))
+        elif response['intent'] == "modify":
+            self.dialog_manager.context.modified_order = response['modifications']
+            self.dialog_manager.set_state(OrderModifyState(self.dialog_manager))
+            self.dialog_manager.handle_input('__next__', sender)
+            return
+        else:  # Handle unclear responses
+            send_whatsapp_message(
+                sender,
+                f"Maaf {address_name} {first_name}, Davina kurang paham maksudnya 😅\n"
+                "Mohon konfirmasi ya:\n"
+                "- Kalau sudah sesuai, bisa ketik 'iya'\n"
+                "- Kalau mau diubah, bisa ketik 'tidak'\n"
+            )
+
+class OrderModifyState(State):
+    def handle(self, user_input, sender):
+        # logger.info('STATE: STATE_MODIFY_ORDER')
+        logger.info('STATE: ORDER MODIFY')
+        modified_order = self.dialog_manager.context.modified_order
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        order_items = []
+        order_not_detail = []
+        invalid_orders = []
+        for nama_barang, qty in modified_order.items():
+            match_item = self.dialog_manager.searcher.search(nama_barang)
+            top_result = match_item[0]
+            if top_result['similarity'] < 90.:
+                order_not_detail.append((nama_barang, qty, match_item))
+                continue
+
+            nama = top_result["nama_barang"]
+            current_stock = top_result.get('stok', 0)
+            if current_stock == 0:
+                invalid_orders.append(f"• {nama} - Mohon maaf, produk ini sedang kosong")
+                continue
+
+            if current_stock < 5 and qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tinggal {current_stock} unit")
+                continue
+
+            if qty > current_stock:
+                invalid_orders.append(f"• {nama} - Stok tidak mencukupi (tersedia: {current_stock})")
+                continue
+            top_result['jumlah_beli'] = qty
+            order_items.append(OrderItem(product=top_result, quantity=qty))
+        self.dialog_manager.context.cart_items = order_items
+
+        if invalid_orders:
+            msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
+            msg += "\n".join(invalid_orders)
+            msg += "\n\nSilakan pilih produk lain yang masih tersedia ya 😊"
+            send_whatsapp_message(sender, msg, chat_history_manager)
+            if not order_items:  # If no valid orders
+                return
+        if order_not_detail:
+            send_whatsapp_message(sender,
+                                  f"{address_name}, "
+                                  f"untuk '{order_not_detail[0][0]}' ada beberapa produk ni\n",
+                                  chat_history_manager)
+            products_list = ""
+            for counter, item in enumerate(order_not_detail[0][2]):
+                products_list += f"{counter + 1}. {item['nama_barang']}\n"
+            send_whatsapp_message(sender, products_list, chat_history_manager)
+            send_whatsapp_message(sender, f"{address_name} pilih nomor berapa?\n")
+            self.dialog_manager.context.ambiguous_product_query = order_not_detail
+            self.dialog_manager.set_state(PerProductQueryState(self.dialog_manager))
+            return
+        self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
+        send_whatsapp_message(sender, f"Baik {address_name}, pesanan sudah Davina rubah ya 😊",
+                              chat_history_manager)
+
+        first_name = self.dialog_manager.context.user_profile['name'].split()[0]
+        subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
+        tax = subtotal * Decimal('0.1')
+        total = subtotal + tax
+
+        summary = f"iIni detail pesanannya ya:\n\n"
+        summary += "\n".join([
+            f"• {i.product['nama_barang']}\n"
+            f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
+            for i in self.dialog_manager.context.cart_items
+        ])
+        order_summary = summary
+        summary += f"\n\n" \
+                   f"Rincian biaya:\n" \
+                   f"Subtotal: Rp{subtotal:,}\n" \
+                   f"Pajak (10%): Rp{tax:,}\n" \
+                   f"---------------------------\n" \
+                   f"Total: Rp{total:,}"
+
+        send_whatsapp_message(sender, summary, chat_history_manager)
+        send_whatsapp_message(sender,
+                              f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n",
+                              chat_history_manager
+                              )
+        self.dialog_manager.context.order_summary = order_summary
+        self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
+        return
+
+class CompletedOrderState(State):
+    def handle(self, user_input, sender):
+        # logger.info('STATE: STATE_DONE')
+        logger.info('STATE: ORDER COMPLETED')
+        first_name = self.dialog_manager.context.user_profile['name'].split()[0]
+        address_name = self.dialog_manager.context.user_profile['address_name']
+
+        send_whatsapp_message(
+            sender,
+            f"Hai {address_name} {first_name}, mau pesan oli lagi? 😊\n\n"
+            "Bisa ketik 'rekomendasi' untuk lihat rekomendasi oli,\n"
+            "atau langsung ketik saja nama produk yang diinginkan ya",
+            chat_history_manager
+        )
+        self.dialog_manager.set_state(OpeningState(self.dialog_manager))
