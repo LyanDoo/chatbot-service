@@ -1,15 +1,12 @@
 import logging
-import requests
-import time
-import os
 import json
+import os
 from typing import List, Dict
 from dotenv import load_dotenv
+from src.utils.llm_model import LLM
 
 # Load environment variables
 load_dotenv(override=True)
-
-
 MODEL = os.getenv("MODEL")
 if not MODEL:
     raise ValueError("MODEL not found in environment variables")
@@ -35,93 +32,45 @@ def levenshtein_distance(a, b):
 
 class AIAssistant:
     def __init__(self):
-        self.api_key = os.getenv('OPENROUTER_API_KEY')
-        if not self.api_key:
-            raise ValueError("OPENROUTER_API_KEY not found in environment variables")
-
+        self.model = LLM(MODEL)
         self.complete_prompt_task = [
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
-                                Bengkel Bahari menjual berbagai macam oli motor.
-                                Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
-                                Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
-                                Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
-                                Ikuti sesuai arahan dan JANGAN menambah informasi lain apapun itu.
-                                Jangan memasukan responmu ke dalam petik satu, dua atau apapun itu karna saya ingin langsung memproses hasilnya menggunakan program
-                                """
+                                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
+                                                Bengkel Bahari menjual berbagai macam oli motor.
+                                                Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
+                                                Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
+                                                Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
+                                                Ikuti sesuai arahan dan JANGAN menambah informasi lain apapun itu.
+                                                Jangan memasukan responmu ke dalam petik satu, dua atau apapun itu karna saya ingin langsung memproses hasilnya menggunakan program
+                                                """
             }
         ]
         self.complete_prompt_cs = [
             {
                 'role': 'system',
                 'content': """
-                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
-                                Nama kamu adalah Davina.
-                                Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal tapi tetap sopan.
-                                Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
-                                Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
-                                Produk kamu adalah oli motor dengan berbagai macam merek oli.
-                                kamu harus paham dalam penyusunan paragrafnya agar terlihat bagus.
-                                Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
-                                Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
-                                Setiap input prompt dimasukan di dalam tanda petik dua.
-                                Jangan memberikan informasi tambahan kecuali diperintahkan di dalam konteks
-                                """
+                                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
+                                                Nama kamu adalah Davina.
+                                                Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal tapi tetap sopan.
+                                                Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
+                                                Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
+                                                Produk kamu adalah oli motor dengan berbagai macam merek oli.
+                                                kamu harus paham dalam penyusunan paragrafnya agar terlihat bagus.
+                                                Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
+                                                Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
+                                                Setiap input prompt dimasukan di dalam tanda petik dua.
+                                                Jangan memberikan informasi tambahan kecuali diperintahkan di dalam konteks
+                                                """
             }
         ]
 
-    def call_openrouter_with_retry(
-        self,
-        model: str,
-        messages: List[Dict[str, str]],
-        temperature: float = 0.3,
-        max_retries: int = 10
-    ) -> str:
-        """Call OpenRouter API with retry mechanism"""
-        retries = 0
-        while retries < max_retries:
-            try:
-                res = requests.post(
-                    url="https://openrouter.ai/api/v1/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json",
-                        "HTTP-Referer": "https://yourdomain.com",
-                        "X-Title": "Chatbot Spare Parts",
-                    },
-                    json={
-                        "model": MODEL,
-                        "messages": messages,
-                        "temperature": temperature,
-                    },
-                    timeout=30
-                )
-
-                if res.status_code == 200:
-                    try:
-                        res_json = res.json()
-                        print("✅ API response:", res_json)  # Add this
-                        return res_json["choices"][0]["message"]["content"]
-                    except Exception as e:
-                        logger.error(f"Unexpected response format: {res.json()}")
-                        raise
-                else:
-                    logger.error(f"API Error: {res.status_code} - {res.text}")
-
-            except Exception as e:
-                logger.error(f"Error calling API: {e}")
-                print(f'api key: {self.api_key}')
-                retries += 1
-                time.sleep(1)
-
-        return "❌ Maaf, terjadi kesalahan sistem. Silakan coba lagi."
-
     def introduction(self, user_profile=None):
         base_prompt_content = """
-    Tugasmu adalah berikan pengenalan. Ubah sesuai dengan gayamu, tapi jangan menambah informasi apapun.
+    Tugasmu adalah memberikan perkenalan kepada customer, jika dibawah ini disertakan data user, maka hanya berikan sapaan. Jangan kenalkan dirimu lagi.
     Kemudian tanyakan apa yang bisa kamu bantu.
+    Jangan menambah informasi apapun.
     ingat bahasanya santai saja tapi sopan.
     """.strip()
 
@@ -146,14 +95,7 @@ class AIAssistant:
         }
 
         self.complete_prompt_cs.append(prompt)
-
-        llm_intro = self.call_openrouter_with_retry(
-            MODEL,
-            self.complete_prompt_cs
-        )
-
-        # print(f"prompt: {self.complete_prompt_cs}")
-
+        llm_intro = self.model.prompt(self.complete_prompt_cs)
         self.complete_prompt_cs.append({
             'role': 'assistant',
             'content': llm_intro
@@ -187,10 +129,7 @@ class AIAssistant:
             })
 
             # Get AI recommendations
-            llm_response_task = self.call_openrouter_with_retry(
-                MODEL,
-                self.complete_prompt_task
-            )
+            llm_response_task = self.model.prompt(self.complete_prompt_task, temperature=0.1)
 
             self.complete_prompt_task.append({
                 "role": "assistant",
@@ -239,10 +178,7 @@ ikuti perintah saya diatas, JANGAN memberikan rekomendasi kosong, dan JANGAN ber
                     'role': 'user',
                     'content': prompt_cs_rekomendasi
                 })
-                llm_cs_rekom_response = self.call_openrouter_with_retry(
-                    MODEL,
-                    self.complete_prompt_cs
-                )
+                llm_cs_rekom_response = self.model.prompt(self.complete_prompt_cs)
                 self.complete_prompt_cs.append({
                     'role': 'assistant',
                     'content': llm_cs_rekom_response
@@ -274,10 +210,7 @@ Berikut adalah prompt user
 '{user_input}'
 """
         })
-        llm_detect_intent_response = self.call_openrouter_with_retry(
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_detect_intent_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content":llm_detect_intent_response
@@ -301,10 +234,7 @@ jangan tambah informasi lain
 berikut promptnya
 '""" + user_input + """'"""
         })
-        llm_detect_object_response = self.call_openrouter_with_retry(
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_detect_object_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_detect_object_response
@@ -330,11 +260,7 @@ jangan tambah informasi apapun.
 Berikut adalah prompt customer
 '""" + user_input + """'"""
         })
-        llm_infer_response = self.call_openrouter_with_retry(
-
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -356,6 +282,7 @@ dan input prompt customer adalah
 --beli nomor 1 sejumlah 15 botol dan nomor 2 sejumlah 10 botol
 atau
 --oli motul 300v 15 botol dan oli castrol power1 scoot 10 botol
+--1 15 sama 2 10
 maka format responnya adalah dalam bentuk json sperti ini:
 {
     "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 15,
@@ -369,7 +296,7 @@ Berikut adalah contextnya
 Berikut adalah prompt customer
 '"""+user_input+"""'"""
         })
-        llm_infer_response = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
+        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -396,10 +323,7 @@ Berikut adalah input promptnya
 '{user_input}'
             """
         })
-        llm_infer_response = self.call_openrouter_with_retry(
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         print(llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
@@ -460,11 +384,11 @@ Output:
   "modifications": {}
 }
 
-notes, jika dari user bilang tidak jadi ke suatu produk, tidak usah ditambahkan ke dictionary 'modifications' produk tersebut.
-jadi susunan isi 'modifications'nya adalah key yang berupa nama detail dari produk dan berisi kuantitasnya berupa int.
-JANGAN SALAH YA.  
-notes lagi, jika seandainya user ingin menambahkan suatu produk lain, cukup tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya 1 jika customer tidak menyertakan), produk sisanya pertahankan di dalam 'modifications'
-Jika customer ingin menambahkan produk, intentnya tetap 'modify'
+notes, jika dari user bilang tidak jadi ke suatu produk, hilangkan produk tersebut di dictionary 'modifications', sisanya pertahankan dan intent nya tetap 'modify'.
+notes lagi, jika seandainya user ingin menambahkan suatu produk lain, cukup tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya 1 jika customer tidak menyertakan), 
+produk sisanya pertahankan di dalam 'modifications'. JANGAN DIHILANGKAN.
+Jika customer ingin mengganti jumlah kuantitas, ganti kuantitas dari produknya. Produk lain JANGAN DIHILANGKAN ATAU DIRUBAH di dalam json.
+Jika customer ingin menambahkan produk, intentnya tetap 'modify' dengan ditambahkan produk yang ingin ditambah customer.
 Sekarang, jawab dengan format JSON diatas, JANGAN TAMBAH APAPUN SELAIN SEPERTI FORMAT DIATAS:
 Berikut adalah data product yang dipesan customer
 '"""+orders+"""""'
@@ -473,10 +397,7 @@ Berikut adalah user input dari customer
 '"""+user_input+"""'
 """
         })
-        llm_infer_response = self.call_openrouter_with_retry(
-            MODEL,
-            self.complete_prompt_task
-        )
+        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         print(llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
@@ -511,7 +432,7 @@ Berikut adalah user input dari customer
             return "no"
         else:
             return "unknown"
-        
+
     def detect_wrong_fields(self, user_input: str) -> List[str]:
                 self.complete_prompt_task.append({
                     "role": "user",
@@ -525,7 +446,7 @@ Berikut adalah user input dari customer
             '{user_input}'
             """
                 })
-                llm_field_list = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
+                llm_field_list = self.model.prompt(self.complete_prompt_task, temperature=0.1)
                 self.complete_prompt_task.append({"role": "assistant", "content": llm_field_list})
                 try:
                     return json.loads(llm_field_list)
@@ -544,7 +465,7 @@ Berikut adalah user input dari customer
     '{user_input}'
     """
         })
-        llm_field = self.call_openrouter_with_retry(MODEL, self.complete_prompt_task)
+        llm_field = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({"role": "assistant", "content": llm_field})
         return llm_field.strip()
 
