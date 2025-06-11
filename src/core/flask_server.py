@@ -2,6 +2,7 @@ import sys
 import os
 from flask import Flask, request
 from src.utils.message_manager import MessageSession
+from src.utils.whatsapp_utils import send_whatsapp_message, send_whatsapp_pdf
 from src.core.dialog_manager import DialogManager
 
 # Tambahkan path ke direktori root project CHATBOT_AI
@@ -12,7 +13,7 @@ app = Flask(__name__, static_folder=os.path.abspath(os.path.join(os.path.dirname
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
 sessions = {}
 
-dialog_manager = DialogManager()
+dialog_manager = DialogManager(send_whatsapp_message, send_whatsapp_pdf)
 
 def cleanup_session(sender):
     if sender in sessions:

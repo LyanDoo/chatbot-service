@@ -32,10 +32,12 @@ class ChatContext:
         self.modified_order = None
 
 class DialogManager:
-    def __init__(self):
+    def __init__(self, send_message_function, send_pdf_function):
         self.state = OpeningState(self)
         self.context = ChatContext()
         self.searcher = MilvusSearch()
+        self.send_response = send_message_function
+        self.send_pdf = send_pdf_function
 
     def set_state(self, state):
         self.state = state
@@ -43,7 +45,7 @@ class DialogManager:
     def handle_input(self, user_input, sender):
         if user_input.lower() == "exit":
             address_name = self.context.user_profile.get('address_name','')
-            send_whatsapp_message(
+            self.send_response(
                 sender,
                 f"Terima kasih udah mampir ke Oli Indonesia Jaya ya {address_name}! 🙏\n\n"
                 "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨",
