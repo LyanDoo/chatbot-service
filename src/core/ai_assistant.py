@@ -7,10 +7,6 @@ from src.utils.llm_model import LLM
 
 # Load environment variables
 load_dotenv(override=True)
-MODEL = os.getenv("MODEL")
-if not MODEL:
-    raise ValueError("MODEL not found in environment variables")
-
 logger = logging.getLogger("ai_assistant")
 
 def levenshtein_distance(a, b):
@@ -31,8 +27,8 @@ def levenshtein_distance(a, b):
     return dp[len(a)][len(b)]
 
 class AIAssistant:
-    def __init__(self):
-        self.model = LLM(MODEL)
+    def __init__(self, model_env=''):
+        self.model = LLM(model_env)
         self.complete_prompt_task = [
             {
                 'role': 'system',
@@ -102,7 +98,6 @@ class AIAssistant:
         })
         return llm_intro
 
-
     def get_oil_recommendation(self, vehicle_info: str, search_callback):
         """Get oil recommendations using OpenRouter AI"""
         try:
@@ -124,7 +119,7 @@ class AIAssistant:
                                 Urutan paling atas harus dari terbaik menurut pengetahuanmu
                                 ikuti format outputnya, JANGAN menambah penjelasan apapun karena saya ingin memasukan outputnya ke dalam program.
                                 Berikut adalah promptnya
-                                'Rekomendasi oli terbaik untuk {vehicle_info}'
+                                '{vehicle_info}'
                                 """
             })
 
@@ -315,7 +310,7 @@ Berikut adalah prompt customer
             "role": "user",
             "content": f"""
 Tugasmu adalah memuat data personal yang diberikan melalui input prompt customer ke dalam bentuk JSON.
-Data-datanya adalah 'customer_name', 'customer_phone_number', 'customer_email'.
+Data-datanya adalah 'name', 'selected_phone_number', 'email'.
 Jika salah satu data di atas tidak disertakan di input prompt maka tidak usah dimasukkan ke dalam JSON.
 Jika input prompt tidak diketahui atau aneh, berikan JSON kosng.
 Jangan tambah informasi apapun, ikuti arahan saya.
@@ -452,7 +447,6 @@ Berikut adalah user input dari customer
                     return json.loads(llm_field_list)
                 except:
                     return []
-
 
     def detect_wrong_field(self, user_input):
         self.complete_prompt_task.append({

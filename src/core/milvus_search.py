@@ -277,16 +277,6 @@ class MilvusSearch:
         except Exception as e:
             logger.error(f"Error closing connection: {e}")
 
-    def get_oil_recommendation(self, vehicle_info: str):
-        """Get oil recommendations using AI Assistant"""
-        response, products = self.ai_assistant.get_oil_recommendation(vehicle_info, self.search)
-        # if products:
-        #     self.last_recommendations = products
-        #     self.state = STATE_RECOMMENDATION
-        # else:
-        #     self.state = STATE_INITIAL
-        return response, products
-
 # Test
 if __name__ == "__main__":
     searcher = MilvusSearch()

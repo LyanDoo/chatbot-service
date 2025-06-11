@@ -22,13 +22,13 @@ class State:
 class OpeningState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: OPENING STATE')
+        self.dialog_manager.profile_initialization(sender)
         if not self.dialog_manager.context.is_greeted:
-            self.dialog_manager.profile_initialization(sender)
             if not self.dialog_manager.context.user_profile.get('address_name'):
                 self.dialog_manager.send_response(sender, "Halo Kak, biasanya saya panggilnya gimana nih? (Contoh: Kak, Mas, Mbak)")
                 self.dialog_manager.set_state(AddressNameState(self.dialog_manager))
                 return
-            welcome = self.dialog_manager.searcher.ai_assistant.introduction(self.dialog_manager.context.user_profile)
+            welcome = self.dialog_manager.ai_assistant.introduction(self.dialog_manager.context.user_profile)
             self.dialog_manager.send_response(sender, welcome)
             self.dialog_manager.context.is_greeted = True
             self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
@@ -46,7 +46,7 @@ class AddressNameState(State):
         # Simpan juga di local state agar langsung bisa dipakai
         self.dialog_manager.context.user_profile.setdefault("user_profile", {})["address_name"] = address_name
 
-        welcome = self.dialog_manager.searcher.ai_assistant.introduction(self.dialog_manager.context.user_profile)
+        welcome = self.dialog_manager.ai_assistant.introduction(self.dialog_manager.context.user_profile)
         self.dialog_manager.send_response(sender, welcome)
 
         self.dialog_manager.context.is_greeted = True
@@ -57,7 +57,7 @@ class InitialIntentDetectionState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: INITIAL_INTENT STATE')
         address_name = self.dialog_manager.context.user_profile['address_name']
-        user_intent = self.dialog_manager.searcher.ai_assistant.detect_intent(user_input)
+        user_intent = self.dialog_manager.ai_assistant.detect_intent(user_input)
         if user_intent == 'recommendation':
             self.dialog_manager.send_response(sender, f"Oke, sebentar yaa {address_name}. Davina carikan rekomendasinyaa",
                                   chat_history_manager)
@@ -79,22 +79,30 @@ class InitialIntentDetectionState(State):
 class RecommendationState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: RECOMMENDATION STATE')
-        address_name = self.dialog_manager.context.user_profile['address_name']
-        invalid_orders = []
-        msg, results = self.dialog_manager.searcher.get_oil_recommendation(user_input)
-        self.dialog_manager.context.last_recommendation = results
-        if self.dialog_manager.searcher.last_recommendations:
+        msg, results = self.dialog_manager.ai_assistant.get_oil_recommendation(user_input, self.dialog_manager.searcher.search)
+        self.dialog_manager.context.last_recommendations = results
+        if self.dialog_manager.context.last_recommendations:
             self.dialog_manager.send_response(sender, msg, chat_history_manager)
+            self.dialog_manager.set_state(ProcessOrderFromContextState(self.dialog_manager))
+            return
         else:
             self.dialog_manager.send_response(sender,
                                   "Maaf aku ga nemuin produknya nih, ada produk lain yang mau Davina rekomendasi?",
                                   chat_history_manager)
+            return
 
+class ProcessOrderFromContextState(State):
+    def handle(self, user_input, sender):
+        logger.info('STATE: PROCESS_ORDER_FROM_CONTEXT STATE')
+        address_name = self.dialog_manager.context.user_profile['address_name']
+        invalid_orders = []
+        results = self.dialog_manager.context.last_recommendations
         context = ""
         for count, result in enumerate(results):
             stock_display = " (Kosong)" if result.get("stok", 0) == 0 else ""
             context += str(count + 1) + ". " + result["nama_barang"] + stock_display + "\n"
-        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase(user_input, context)
+        print('user input: \n', user_input)
+        entity = self.dialog_manager.ai_assistant.infer_object_to_purchase(user_input, context)
         selected = [result for result in results if result['nama_barang'] in list(entity.keys())]
 
         for result in selected:
@@ -116,7 +124,8 @@ class RecommendationState(State):
 
             result['jumlah_beli'] = qty
             self.dialog_manager.context.cart_items.append(OrderItem(product=result, quantity=qty))
-            self.dialog_manager.send_response(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah", chat_history_manager)
+            self.dialog_manager.send_response(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah",
+                                              chat_history_manager)
 
         if invalid_orders:
             msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
@@ -126,15 +135,11 @@ class RecommendationState(State):
             if not self.dialog_manager.context.cart_items:  # If no valid orders
                 return
 
-        self.dialog_manager.send_response(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊", chat_history_manager)
+        self.dialog_manager.send_response(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊",
+                                          chat_history_manager)
         self.dialog_manager.send_response(sender,
-                              f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
-                              chat_history_manager)
-        # if cust_name:
-        #     self.dialog_manager.send_response(sender,f"Boleh minta nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa", chat_history_manager)
-        # else:
-        #     self.dialog_manager.send_response(sender,f"Boleh minta nama, email dan nomor WhatsApp {address_name} yang bisa dihubungi? Untuk konfirmasi pembayaran nantinya yaa", chat_history_manager)
-
+                                          f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa",
+                                          chat_history_manager)
         self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
         self.dialog_manager.handle_input('__next__', sender)
         return
@@ -146,7 +151,7 @@ class MultipleProductsOrderState(State):
         order_items = []
         invalid_orders = []
         order_not_detail = []
-        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase_without_context(user_input)
+        entity = self.dialog_manager.ai_assistant.infer_object_to_purchase_without_context(user_input)
         print(entity)
         for nama_barang, qty in entity.items():
             match_item = self.dialog_manager.searcher.search(nama_barang)
@@ -217,7 +222,7 @@ class PerProductQueryState(State):
         context = ""
         for counter, product in enumerate(products):
             context += f'{str(counter + 1)}. {product['nama_barang']}\n'
-        entity = self.dialog_manager.searcher.ai_assistant.infer_object_to_purchase(user_input, context)
+        entity = self.dialog_manager.ai_assistant.infer_object_to_purchase(user_input, context)
         selected = [product for product in products if product['nama_barang'] in list(entity.keys())]
         for result in selected:
             nama = result['nama_barang']
@@ -281,6 +286,7 @@ class PerProductQueryState(State):
 class PersonalDataState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: PERSONAL_DATA_STATE')
+        print('User profile 1: ', self.dialog_manager.context.user_profile)
         address_name = self.dialog_manager.context.user_profile['address_name']
         if not self.dialog_manager.context.user_profile:
             user_data = get_user(sender)
@@ -291,10 +297,16 @@ class PersonalDataState(State):
                     "selected_phone_number": get_valid_string(user_data.get("selected_phone_number")),
                     "email": get_valid_string(user_data.get("email")),
                 }
+        key_to_del = []
+        for f in self.dialog_manager.context.user_profile:
+            if self.dialog_manager.context.user_profile[f] == '':
+                key_to_del.append(f)
+        for f in key_to_del:
+            del self.dialog_manager.context.user_profile[f]
 
         # If user typed something meaningful, extract
         if user_input.strip().lower() != "__next__":
-            extracted = self.dialog_manager.searcher.ai_assistant.infer_personal_data(user_input)
+            extracted = self.dialog_manager.ai_assistant.infer_personal_data(user_input)
             self.dialog_manager.context.user_profile.update(extracted)
 
         # Check if this was a correction flow
@@ -326,7 +338,6 @@ class PersonalDataState(State):
                 f"• Nama: {self.dialog_manager.context.user_profile['name']}\n"
                 f"• Email: {self.dialog_manager.context.user_profile['email']}\n"
                 f"• No. WhatsApp: {self.dialog_manager.context.user_profile['selected_phone_number']}\n\n"
-                # "Apakah data ini sudah benar semua? 😊 (balas iya atau sebutkan bagian yang salah)"
                 "Apakah data ini sudah benar semua?"
             ))
             return
@@ -348,7 +359,7 @@ class PersonalDataVerifyState(State):
         logger.info('STATE: PERSONAL_DATA_VERIFY')
         address_name = self.dialog_manager.context.user_profile['address_name']
         response = user_input.strip().lower()
-        decision = self.dialog_manager.searcher.ai_assistant.detect_yes_or_no(response)
+        decision = self.dialog_manager.ai_assistant.detect_yes_or_no(response)
 
         if decision == "yes":
             self.dialog_manager.set_state(OrderSummaryState(self.dialog_manager))
@@ -356,7 +367,7 @@ class PersonalDataVerifyState(State):
             return
         else:
             # Detect multiple wrong fields
-            correction_fields = self.dialog_manager.searcher.ai_assistant.detect_wrong_fields(
+            correction_fields = self.dialog_manager.ai_assistant.detect_wrong_fields(
                 response)  # returns list: ["customer_name", "customer_email"]
 
             if not correction_fields:
@@ -373,7 +384,6 @@ class PersonalDataVerifyState(State):
                 "name": "nama",
                 "email": "email",
                 "selected_phone_number": "nomor WhatsApp"
-
             }
             ask_fields = [field_map.get(f) for f in correction_fields]
             self.dialog_manager.send_response(sender, f"Boleh minta {', dan '.join(ask_fields)} yang benar {address_name}? 😊")
@@ -420,7 +430,7 @@ class OrderConfirmationState(State):
         logger.info('STATE: ORDER_CONFIRMATION')
         address_name = self.dialog_manager.context.user_profile['address_name']
         order_summary = self.dialog_manager.context.order_summary
-        response = self.dialog_manager.searcher.ai_assistant.infer_confirmation_purchase(order_summary, user_input)
+        response = self.dialog_manager.ai_assistant.infer_confirmation_purchase(order_summary, user_input)
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
         print('Response: \n', response)
 

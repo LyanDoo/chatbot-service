@@ -1,3 +1,4 @@
+from src.core.ai_assistant import AIAssistant
 from src.utils.states import *
 from src.utils.utility import get_valid_string
 from src.core.milvus_search import MilvusSearch
@@ -5,6 +6,7 @@ from src.utils.api_client import upsert_user, get_user
 from src.utils.message_manager import ChatHistoryManager
 from src.utils.states import OpeningState
 import logging
+import os
 
 # Configure logging
 logging.basicConfig(
@@ -38,6 +40,10 @@ class DialogManager:
         self.searcher = MilvusSearch()
         self.send_response = send_message_function
         self.send_pdf = send_pdf_function
+        model_env = os.getenv("MODEL")
+        if not model_env:
+            raise ValueError("MODEL not found in environment variables")
+        self.ai_assistant = AIAssistant(model_env)
 
     def set_state(self, state):
         self.state = state
@@ -52,6 +58,7 @@ class DialogManager:
                 chat_history_manager
             )
             self.context = ChatContext()
+            self.set_state(OpeningState(self))
             return
         else:
             return self.state.handle(user_input, sender)
