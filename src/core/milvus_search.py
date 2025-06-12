@@ -54,8 +54,11 @@ class OrderItem:
 class MilvusSearch:
     def __init__(self):
         self.model = SentenceTransformer('intfloat/multilingual-e5-base')
+        logger.info('SentenceTransformer loaded')
         self.connect_milvus()
+        logger.info('Milvus connected')
         self.load_orders()
+        logger.info('Orders loaded')
         self.state = STATE_INITIAL
         self.conversation_history = []
         self.last_recommendations = []
