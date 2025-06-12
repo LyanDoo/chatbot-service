@@ -251,7 +251,7 @@ class PerProductQueryState(State):
         print('Products: \n', products)
         context = ""
         for counter, product in enumerate(products):
-            context += f'{str(counter + 1)}. {product['nama_barang']}\n'
+            context += f"{str(counter + 1)}. {product['nama_barang']}\n"
         entity = self.dialog_manager.ai_assistant.infer_object_to_purchase(user_input, context)
         selected = [product for product in products if product['nama_barang'] in list(entity.keys())]
         for result in selected:
@@ -301,11 +301,6 @@ class PerProductQueryState(State):
             self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
             return
 
-
-        # self.dialog_manager.send_response(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊")
-        # self.dialog_manager.send_response(sender,
-        #                       f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa")
-        # self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
         self.dialog_manager.set_state(TransitionState(self.dialog_manager))
         self.dialog_manager.state_before = 'PerProductQueryState'
         self.dialog_manager.handle_input('ProductSearchOrderState', sender)
