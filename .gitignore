@@ -12,7 +12,7 @@ eggs/
 .eggs/
 lib/
 lib64/
-logs/chat_history.json
+logs/*
 parts/
 sdist/
 var/

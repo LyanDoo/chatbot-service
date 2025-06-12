@@ -1,17 +1,20 @@
 import json
 import os
 from threading import Timer
+from datetime import datetime
 
 TIMEOUT = 8
 
 class MessageSession:
-    def __init__(self, sender, handler_func, cleanup_func=None, timeout=TIMEOUT):
+    def __init__(self, sender, handler_func, timestamp=None, cleanup_func=None, timeout=TIMEOUT):
         self.sender = sender
         self.messages = []
         self.timer = None
+        self.timestamp = timestamp
         self.handler_func = handler_func
         self.cleanup_func = cleanup_func
         self.timeout = timeout
+        self.chat_history_manager = ChatHistoryManager()
 
     def add_message(self, text):
         self.messages.append(text)
@@ -25,6 +28,7 @@ class MessageSession:
 
     def process_messages(self):
         full_text = "\n".join(self.messages)
+        self.chat_history_manager.add_message(self.sender, 'user', full_text, self.timestamp)
         print(f"[Session] Proses pesan dari {self.sender}: \n{full_text}")
         skip_prompt = self.handler_func(full_text, self.sender)
         while skip_prompt:
@@ -82,23 +86,29 @@ class ChatHistoryManager:
         self.histories = self._load_histories()
 
     def _load_histories(self):
-        if os.path.exists(self.filepath):
-            with open(self.filepath, "r", encoding="utf-8") as f:
-                return json.load(f)
-        return {}
+        try:
+            if os.path.exists(self.filepath):
+                with open(self.filepath, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        except json.JSONDecodeError:
+            return {}
 
     def _save_histories(self):
         with open(self.filepath, "w", encoding="utf-8") as f:
             json.dump(self.histories, f, indent=2, ensure_ascii=False)
 
-    def add_message(self, phone_number, role, content):
+    def add_message(self, phone_number, role, content, timestamp=None):
         """role = 'user', 'assistant_cs', 'assistant_task', dll"""
         if phone_number not in self.histories:
             self.histories[phone_number] = []
 
+        if timestamp is None:
+            timestamp = datetime.utcnow().isoformat() + 'Z'
+
         self.histories[phone_number].append({
             "role": role,
-            "content": content
+            "timestamp": timestamp,
+            "content": content,
         })
 
         self._save_histories()

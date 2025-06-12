@@ -1,13 +1,15 @@
 import logging
 import json
-import os
-from typing import List, Dict
+from typing import List
 from dotenv import load_dotenv
 from src.utils.llm_model import LLM
 
 # Load environment variables
 load_dotenv(override=True)
 logger = logging.getLogger("ai_assistant")
+ai_assistant_log_handler = logging.FileHandler("logs/ai_assistant.log")
+ai_assistant_log_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
+logger.addHandler(ai_assistant_log_handler)
 
 def levenshtein_distance(a, b):
     dp = [[0] * (len(b)+1) for _ in range(len(a)+1)]
@@ -63,6 +65,7 @@ class AIAssistant:
         ]
 
     def introduction(self, user_profile=None):
+        logger.info('introduction called')
         base_prompt_content = """
     Tugasmu adalah memberikan perkenalan kepada customer, jika dibawah ini disertakan data user, maka hanya berikan sapaan. Jangan kenalkan dirimu lagi.
     Kemudian tanyakan apa yang bisa kamu bantu.
@@ -100,6 +103,7 @@ class AIAssistant:
 
     def get_oil_recommendation(self, vehicle_info: str, search_callback):
         """Get oil recommendations using OpenRouter AI"""
+        logger.info('get oil recommendation called')
         try:
             self.complete_prompt_task.append({
                 "role": "user",
@@ -130,7 +134,6 @@ class AIAssistant:
                 "role": "assistant",
                 "content": llm_response_task
             })
-            print('respon llm task for finding the best product:\n', llm_response_task)
             # Parse recommendations and search products
             products = []
             for line in llm_response_task.split('\n'):
@@ -140,13 +143,11 @@ class AIAssistant:
                     results = search_callback(oil_spec)
                     if results:
                         products.append(results[0])
-            print('search results : \n', products)
             context = ""
             for counter, product in enumerate(products):
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
                 context += "   Harga: Rp" + str(product['harga']) + '\n'
                 context += "   Stok: " + str(product['stok']) + '\n'
-            print('context: \n', context)
 
             if products:
                 prompt_cs_rekomendasi = f"""
@@ -187,13 +188,13 @@ ikuti perintah saya diatas, JANGAN memberikan rekomendasi kosong, dan JANGAN ber
             return "Maaf, terjadi kesalahan dalam memberikan rekomendasi.", []
 
     def detect_intent(self, user_input):
+        logger.info('detect intent called')
         self.complete_prompt_task.append({
             "role": "user",
             "content":f"""
 Tugasmu adalah mendeteksi apa sebenarnya yang ingin diminta customer. Berikut adalah list lengkapnya
 'recommendation'= Customer ingin meminta rekomendasi produk tertentu
-'direct_search'=Customer ingin mencari produk tertentu/ secara eksplisit menyebut nama produk tertentu
-'multiple_product_order'=customer menyebutkan secara ekplist 2 produk atau lebih (beserta kuantitasnya kalo ada)
+'direct_search'=customer menyebutkan secara ekplist sebuah produk atau lebih (beserta kuantitasnya kalo ada)
 'lain_lain'= Customer belum jelas apa yang diinginkan
 Format jawaban yang kamu jawab adalah seperti dibawah
 recommendation
@@ -210,10 +211,10 @@ Berikut adalah prompt user
             "role": "assistant",
             "content":llm_detect_intent_response
         })
-        print(llm_detect_intent_response)
         return llm_detect_intent_response
 
     def detect_object(self, user_input):
+        logger.info('detect object called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": """
@@ -224,6 +225,7 @@ Berdasarkan input prompt customer, tolong berikan dalam bentuk json :
 "Nama barang 2": kuantitas(dalam int),
 ....
 }
+Jika kuantitas tidak disebutkan, masukan -1 sebagai kuantitas.
 Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
 jangan tambah informasi lain
 berikut promptnya
@@ -237,6 +239,7 @@ berikut promptnya
         return json.loads(llm_detect_object_response)
 
     def infer_object_to_purchase_without_context(self, user_input):
+        logger.info('infer object to purchase without context called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": """
@@ -249,7 +252,7 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Motul 300V" : 15,
     "Oli Castrol Power1 Scoot" : 10
 }
-Jika jumlah tidak diketahui tulis 1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+Jika jumlah tidak diketahui tulis -1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
 List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah prompt customer
@@ -260,10 +263,10 @@ Berikut adalah prompt customer
             "role": "assistant",
             "content": llm_infer_response
         })
-        print('llm infer response: \n', llm_infer_response)
         return json.loads(llm_infer_response)
 
     def infer_object_to_purchase(self, user_input, context):
+        logger.info('infer object to purchase called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": """
@@ -283,7 +286,7 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 15,
     "Oli Castrol Power1 Scooter 10W-30 (1L)" : 10
 }
-Jika jumlah tidak diketahui tulis 1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+Jika jumlah tidak diketahui tulis -1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
 List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah contextnya
@@ -296,7 +299,6 @@ Berikut adalah prompt customer
             "role": "assistant",
             "content": llm_infer_response
         })
-        print('llm infer response: \n', llm_infer_response)
 
         try:
             return json.loads(llm_infer_response)
@@ -306,6 +308,7 @@ Berikut adalah prompt customer
             return {}
 
     def infer_personal_data(self, user_input):
+        logger.info('infer personal data called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": f"""
@@ -319,7 +322,6 @@ Berikut adalah input promptnya
             """
         })
         llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
-        print(llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -327,6 +329,7 @@ Berikut adalah input promptnya
         return json.loads(llm_infer_response)
 
     def infer_confirmation_purchase(self, orders, user_input):
+        logger.info('infer confirmation purchase called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": """
@@ -393,7 +396,6 @@ Berikut adalah user input dari customer
 """
         })
         llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
-        print(llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -401,6 +403,7 @@ Berikut adalah user input dari customer
         return json.loads(llm_infer_response)
 
     def detect_yes_or_no(self, input_text):
+        logger.info('detect yes or no called')
         input_text = input_text.lower()
         yes_list = [
             "ya", "iya", "yes", "y", "ok", "oke", "okay", "sip",
@@ -429,26 +432,28 @@ Berikut adalah user input dari customer
             return "unknown"
 
     def detect_wrong_fields(self, user_input: str) -> List[str]:
-                self.complete_prompt_task.append({
-                    "role": "user",
-                    "content": f"""
-            Tugas kamu adalah mengidentifikasi data mana saja yang dianggap salah oleh customer dari inputnya.
-            Field valid adalah: 'customer_name', 'customer_email', 'customer_phone_number'.
-            Keluarkan dalam bentuk list JSON python (bukan string JSON):
-            ["customer_name", "customer_email"]
-            Jika tidak yakin atau tidak jelas, balas list kosong: []
-            Berikut inputnya:
-            '{user_input}'
-            """
-                })
-                llm_field_list = self.model.prompt(self.complete_prompt_task, temperature=0.1)
-                self.complete_prompt_task.append({"role": "assistant", "content": llm_field_list})
-                try:
-                    return json.loads(llm_field_list)
-                except:
-                    return []
+        logger.info('detect wrong fields called')
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content": f"""
+    Tugas kamu adalah mengidentifikasi data mana saja yang dianggap salah oleh customer dari inputnya.
+    Field valid adalah: 'customer_name', 'customer_email', 'customer_phone_number'.
+    Keluarkan dalam bentuk list JSON python (bukan string JSON):
+    ["customer_name", "customer_email"]
+    Jika tidak yakin atau tidak jelas, balas list kosong: []
+    Berikut inputnya:
+    '{user_input}'
+    """
+        })
+        llm_field_list = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        self.complete_prompt_task.append({"role": "assistant", "content": llm_field_list})
+        try:
+            return json.loads(llm_field_list)
+        except:
+            return []
 
     def detect_wrong_field(self, user_input):
+        logger.info('detect wrong field called')
         self.complete_prompt_task.append({
             "role": "user",
             "content": f"""

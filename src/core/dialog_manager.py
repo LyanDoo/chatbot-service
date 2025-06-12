@@ -12,7 +12,7 @@ import os
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[logging.FileHandler("dialog_manager.log"), logging.StreamHandler()]
+    handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler()]
 )
 logger = logging.getLogger("dialog_manager")
 searcher = MilvusSearch()
@@ -21,8 +21,10 @@ chat_history_manager = ChatHistoryManager()
 class ChatContext:
     def __init__(self):
         self.is_greeted = False
+        self.state_before = None
         self.cart_items = []
         self.invalid_orders = []
+        self.invalid_qty = []
         self.last_recommendations = []
         self.awaiting_product_choice = False
         self.awaiting_checkout = False
