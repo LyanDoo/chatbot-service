@@ -12,7 +12,6 @@ logging.basicConfig(
     handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("dialog_manager")
-chat_history_manager = ChatHistoryManager()
 
 class State:
     def __init__(self, dialog_manager):
@@ -79,13 +78,12 @@ class RecommendationState(State):
         msg, results = self.dialog_manager.ai_assistant.get_oil_recommendation(user_input, self.dialog_manager.searcher.search)
         self.dialog_manager.context.last_recommendations = results
         if self.dialog_manager.context.last_recommendations:
-            self.dialog_manager.send_response(sender, msg, chat_history_manager)
+            self.dialog_manager.send_response(sender, msg)
             self.dialog_manager.set_state(ProcessOrderFromContextState(self.dialog_manager))
             return
         else:
             self.dialog_manager.send_response(sender,
-                                  "Maaf aku ga nemuin produknya nih, ada produk lain yang mau Davina rekomendasi?",
-                                  chat_history_manager)
+                                  "Maaf aku ga nemuin produknya nih, ada produk lain yang mau Davina rekomendasi?")
             return
 
 class ProcessOrderFromContextState(State):
@@ -121,8 +119,7 @@ class ProcessOrderFromContextState(State):
 
             result['jumlah_beli'] = qty
             self.dialog_manager.context.cart_items.append(OrderItem(product=result, quantity=qty))
-            self.dialog_manager.send_response(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah",
-                                              chat_history_manager)
+            self.dialog_manager.send_response(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah")
 
         if invalid_orders:
             msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
