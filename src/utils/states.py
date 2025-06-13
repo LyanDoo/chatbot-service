@@ -57,7 +57,7 @@ class AddressNameState(State):
 class InitialIntentDetectionState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: INITIAL_INTENT STATE')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         user_intent = self.dialog_manager.ai_assistant.detect_intent(user_input)
         if user_intent == 'recommendation':
             self.dialog_manager.send_response(sender, f"Oke, sebentar yaa {address_name}. Davina carikan rekomendasinyaa")
@@ -91,7 +91,7 @@ class RecommendationState(State):
 class ProcessOrderFromContextState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: PROCESS_ORDER_FROM_CONTEXT STATE')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         invalid_orders = []
         results = self.dialog_manager.context.last_recommendations
         context = ""
@@ -142,7 +142,7 @@ class ProcessOrderFromContextState(State):
 class ProductsSearchOrderState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: DIRECT SEARCH PRODUCT')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         order_items = []
         invalid_orders = []
         order_not_detail = []
@@ -215,7 +215,7 @@ class ProductsSearchOrderState(State):
 class ChangeProductQuantityState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: CHANGE_PRODUCT_QUANTITY_STATE')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         product_name = self.dialog_manager.context.invalid_qty[0]
         for i in self.dialog_manager.context.cart_items:
             if i.product['nama_barang'] == product_name:
@@ -246,7 +246,7 @@ class PerProductQueryState(State):
         logger.info('STATE: PER_PRODUCT_QUERY')
         order_items = self.dialog_manager.context.cart_items if self.dialog_manager.context.cart_items else []
         order_not_detail = self.dialog_manager.context.ambiguous_product_query
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         print(order_not_detail)
         products = order_not_detail[0][2]
         print('Products: \n', products)
@@ -311,7 +311,7 @@ class PersonalDataState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: PERSONAL_DATA_STATE')
         print('User profile 1: ', self.dialog_manager.context.user_profile)
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         if not self.dialog_manager.context.user_profile:
             user_data = get_user(sender)
             if user_data:
@@ -381,7 +381,7 @@ class PersonalDataVerifyState(State):
     def handle(self, user_input, sender):
         # logger.info("STATE: STATE_PERSONAL_VERIFY")
         logger.info('STATE: PERSONAL_DATA_VERIFY')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         response = user_input.strip().lower()
         decision = self.dialog_manager.ai_assistant.detect_yes_or_no(response)
 
@@ -417,7 +417,7 @@ class OrderSummaryState(State):
     def handle(self, user_input, sender):
         # logger.info('STATE: STATE_CUSTOMER_CONTACT')
         logger.info('STATE: ORDER_SUMMARY')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         upsert_user(sender, "name", self.dialog_manager.context.user_profile['name'])
         upsert_user(sender, "selected_phone_number", self.dialog_manager.context.user_profile['selected_phone_number'])
         upsert_user(sender, "email", self.dialog_manager.context.user_profile['email'])
@@ -450,7 +450,7 @@ class OrderConfirmationState(State):
     def handle(self, user_input, sender):
         # logger.info('STATE: STATE_CONFIRMATION')
         logger.info('STATE: ORDER_CONFIRMATION')
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         order_summary = self.dialog_manager.context.order_summary
         response = self.dialog_manager.ai_assistant.infer_confirmation_purchase(order_summary, user_input)
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
@@ -508,7 +508,7 @@ class OrderModifyState(State):
         # logger.info('STATE: STATE_MODIFY_ORDER')
         logger.info('STATE: ORDER MODIFY')
         modified_order = self.dialog_manager.context.modified_order
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         order_items = []
         order_not_detail = []
         invalid_orders = []
@@ -589,7 +589,7 @@ class CompletedOrderState(State):
         # logger.info('STATE: STATE_DONE')
         logger.info('STATE: ORDER COMPLETED')
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
-        address_name = self.dialog_manager.context.user_profile['address_name']
+        address_name = self.dialog_manager.context.user_profile.get('address_name', '')
 
         self.dialog_manager.send_response(
             sender,
