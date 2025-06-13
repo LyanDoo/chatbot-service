@@ -1,8 +1,16 @@
 import requests
-from dotenv import load_dotenv
 import os
+import sys
+import logging
 
 API_URL = os.getenv("API_URL")
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[logging.FileHandler("logs/api_backend.log"), logging.StreamHandler(sys.stdout)]
+)
+logger = logging.getLogger("dialog_manager")
 
 def upsert_user(phone_number, field_name, field_value):
     try:
@@ -10,28 +18,28 @@ def upsert_user(phone_number, field_name, field_value):
             "field": field_name,
             "value": field_value
         })
-        print("Status Code:", response.status_code)
-        print("Response:", response.text)
+        logger.info("Status Code:", response.status_code)
+        logger.info("Response:", response.text)
         return response.status_code == 200
     except Exception as e:
-        print("API error:", e)
+        logger.error("API error:", e)
         return False
     
 def get_user(phone_number):
     try:
         response = requests.get(f"{API_URL}/users/{phone_number}")
-        print("Status Code:", response.status_code)
+        logger.info("Status Code:", response.status_code)
 
         if response.status_code == 200:
             user_data = response.json()
-            print("User Data:", user_data)
+            logger.info(f"User data: {user_data}")
             return user_data
         elif response.status_code == 404:
-            print(f"User with the ID of {phone_number} is not found")
+            logger.info("User does not exist")
         else:
-            print("Error:", response.text)
+            logger.info("Error:", response.text)
         return None
 
     except Exception as e:
-        print("API error:", e)
+        logger.error("API error:", e)
         return False
