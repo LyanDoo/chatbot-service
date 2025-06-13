@@ -1,9 +1,7 @@
 from src.core.ai_assistant import AIAssistant
-from src.utils.states import *
 from src.utils.utility import get_valid_string
 from src.core.milvus_search import MilvusSearch
 from src.utils.api_client import upsert_user, get_user
-from src.utils.message_manager import ChatHistoryManager
 from src.utils.states import OpeningState
 import sys
 import logging
@@ -17,7 +15,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger("dialog_manager")
 searcher = MilvusSearch()
-chat_history_manager = ChatHistoryManager()
 
 class ChatContext:
     def __init__(self):
@@ -57,9 +54,7 @@ class DialogManager:
             self.send_response(
                 sender,
                 f"Terima kasih udah mampir ke Oli Indonesia Jaya ya {address_name}! 🙏\n\n"
-                "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨",
-                chat_history_manager
-            )
+                "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨")
             self.context = ChatContext()
             self.set_state(OpeningState(self))
             return
