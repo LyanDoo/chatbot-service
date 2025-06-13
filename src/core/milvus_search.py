@@ -144,7 +144,7 @@ class MilvusSearch:
         # Generate invoice menggunakan InvoiceGenerator
         invoice_path, invoice_name = self.invoice_generator.create_invoice_pdf(order_data)
         if invoice_path:
-            order_data["invoice_path"] = invoice_path
+            order_data["invoice_path"] = "/invoices/" + invoice_name
             order_data["invoice_name"] = invoice_name
 
         # Save to orders list

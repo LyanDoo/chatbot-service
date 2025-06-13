@@ -1,7 +1,6 @@
 from decimal import Decimal
 from src.core.milvus_search import OrderItem
 from src.utils.api_client import upsert_user, get_user
-from src.utils.message_manager import ChatHistoryManager
 from src.utils.utility import get_valid_string
 import logging
 import sys
