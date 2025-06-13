@@ -99,6 +99,9 @@ class ChatHistoryManager:
 
     def add_message(self, phone_number, role, content, timestamp=None):
         """role = 'user', 'assistant_cs', 'assistant_task', dll"""
+        if self.histories is None:
+            self.histories = {}
+
         if phone_number not in self.histories:
             self.histories[phone_number] = []
 
