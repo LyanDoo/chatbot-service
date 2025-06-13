@@ -37,7 +37,7 @@ os.makedirs(INVOICE_DIR, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[logging.FileHandler("logs/milvus_search.log"), logging.StreamHandler()]
+    handlers=[logging.FileHandler("logs/milvus_search.log"), logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("milvus_search")
 

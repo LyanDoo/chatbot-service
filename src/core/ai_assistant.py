@@ -1,15 +1,18 @@
 import logging
 import json
+import sys
 from typing import List
 from dotenv import load_dotenv
 from src.utils.llm_model import LLM
 
 # Load environment variables
 load_dotenv(override=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[logging.FileHandler("logs/ai_assistant.log"), logging.StreamHandler(sys.stdout)]
+)
 logger = logging.getLogger("ai_assistant")
-ai_assistant_log_handler = logging.FileHandler("logs/ai_assistant.log")
-ai_assistant_log_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
-logger.addHandler(ai_assistant_log_handler)
 
 def levenshtein_distance(a, b):
     dp = [[0] * (len(b)+1) for _ in range(len(a)+1)]

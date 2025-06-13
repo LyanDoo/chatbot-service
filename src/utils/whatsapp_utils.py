@@ -1,5 +1,6 @@
 import requests
 import os
+import sys
 from dotenv import load_dotenv
 from src.utils.message_manager import ChatHistoryManager
 
@@ -12,7 +13,13 @@ WHATSAPP_API_URL = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages
 APP_HOST = os.getenv("APP_HOST")
 
 import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[logging.FileHandler("logs/whatsapp.log"), logging.StreamHandler(sys.stdout)]
+)
 logger = logging.getLogger(__name__)
+
 
 def send_whatsapp_message(recipient: str, message: str) -> dict:
     headers = {

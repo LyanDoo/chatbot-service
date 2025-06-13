@@ -1,11 +1,17 @@
 from typing import List, Dict
 from openai import OpenAI
 import os
+import sys
 import requests
 import logging
 import time
 
 logger = logging.getLogger("ai_assistant")
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[logging.FileHandler("logs/ai_assistant.log"), logging.StreamHandler(sys.stdout)]
+)
 
 class LLM():
     def __init__(self, model):

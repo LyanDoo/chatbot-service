@@ -5,6 +5,7 @@ from src.core.milvus_search import MilvusSearch
 from src.utils.api_client import upsert_user, get_user
 from src.utils.message_manager import ChatHistoryManager
 from src.utils.states import OpeningState
+import sys
 import logging
 import os
 
@@ -12,7 +13,7 @@ import os
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler()]
+    handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("dialog_manager")
 searcher = MilvusSearch()
