@@ -4,11 +4,12 @@ from src.utils.api_client import upsert_user, get_user
 from src.utils.message_manager import ChatHistoryManager
 from src.utils.utility import get_valid_string
 import logging
+import sys
 
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler()]
+    handlers=[logging.FileHandler("logs/dialog_manager.log"), logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("dialog_manager")
 chat_history_manager = ChatHistoryManager()
