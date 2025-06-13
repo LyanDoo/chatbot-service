@@ -18,17 +18,17 @@ def upsert_user(phone_number, field_name, field_value):
             "field": field_name,
             "value": field_value
         })
-        logger.info("Status Code:", response.status_code)
-        logger.info("Response:", response.text)
+        logger.info(f"Status Code: {response.status_code}")
+        logger.info("Response: {response.text}")
         return response.status_code == 200
     except Exception as e:
-        logger.error("API error:", e)
+        logger.error(f"API error: {e}")
         return False
     
 def get_user(phone_number):
     try:
         response = requests.get(f"{API_URL}/users/{phone_number}")
-        logger.info("Status Code:", response.status_code)
+        logger.info(f"Status Code: {response.status_code}")
 
         if response.status_code == 200:
             user_data = response.json()
@@ -37,9 +37,9 @@ def get_user(phone_number):
         elif response.status_code == 404:
             logger.info("User does not exist")
         else:
-            logger.info("Error:", response.text)
+            logger.info(f"Error: {response.text}")
         return None
 
     except Exception as e:
-        logger.error("API error:", e)
+        logger.error(f"API error: {e}")
         return False
