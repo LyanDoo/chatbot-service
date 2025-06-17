@@ -281,12 +281,3 @@ class MilvusSearch:
             logger.error(f"Error closing connection: {e}")
 
 # Test
-if __name__ == "__main__":
-    searcher = MilvusSearch()
-    loop = True
-    while loop:
-        query_user = input("Masukin Barang:\n")
-        if query_user == "exit":
-            loop = False
-            break
-        print(searcher.search(query_user))
