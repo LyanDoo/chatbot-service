@@ -6,6 +6,7 @@ from src.utils.states import OpeningState
 import sys
 import logging
 import os
+import time
 
 # Configure logging
 logging.basicConfig(
@@ -31,6 +32,8 @@ class ChatContext:
         self.user_profile = {}
         self.order_summary = None
         self.modified_order = None
+        self.last_activity_timestamp = None
+        self.timeout_minutes = None
 
 class DialogManager:
     def __init__(self):
@@ -42,11 +45,20 @@ class DialogManager:
         if not model_env:
             raise ValueError("MODEL not found in environment variables")
         self.ai_assistant = AIAssistant(model_env)
+        self.context.last_activity_timestamp = time.time()
+        self.context.timeout_minutes = 1
 
     def set_state(self, state):
         self.state = state
 
     def handle_input(self, user_input, sender):
+        current_time = time.time()
+        if current_time - self.context.last_activity_timestamp > self.context.timeout_minutes*60.:
+            self.reset_session()
+            self.context.last_activity_timestamp = current_time
+            return
+
+        self.context.last_activity_timestamp = current_time
         if user_input.lower() == "exit":
             address_name = self.context.user_profile.get('address_name','')
             self.channel.send_message(
@@ -67,10 +79,14 @@ class DialogManager:
                 upsert_user(sender, "phone_number", sender)
             else:
                 profile = {
-                    "name": get_valid_string(user_data.get("name")),
-                    "address_name": get_valid_string(user_data.get("address_name")),
-                    "selected_phone_number": get_valid_string(user_data.get("selected_phone_number")),
-                    "email": get_valid_string(user_data.get("email")),
+                    "name": get_valid_string(user_data['data'].get("name")),
+                    "address_name": get_valid_string(user_data['data'].get("address_name")),
+                    "selected_phone_number": get_valid_string(user_data['data'].get("selected_phone_number")),
+                    "email": get_valid_string(user_data['data'].get("email")),
                 }
-        self.context.user_profile = profile
+                self.context.user_profile = profile
+
+    def reset_session(self):
+        logger.info("Resetting session")
+        self.set_state(OpeningState(self))
 

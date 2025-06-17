@@ -1,4 +1,4 @@
-from src.utils.channel import Channel
+from src.views.channel import Channel
 from src.utils.message_manager import MessageSession
 from src.core.dialog_manager import DialogManager
 from src.utils.message_manager import ChatHistoryManager
@@ -11,7 +11,7 @@ import queue
 
 # Konfigurasi UDS
 UDS_PATH = "/tmp/chatbot_uds_socket"
-CHILD_PROGRAM_PATH = "src/utils/tui.py"  # Pastikan path ini benar
+CHILD_PROGRAM_PATH = "src/views/tui.py"  # Pastikan path ini benar
 
 sessions = {}
 def cleanup_session(sender):

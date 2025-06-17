@@ -50,6 +50,9 @@ class LLM():
                         "model": self.model,
                         "messages": messages,
                         "temperature": temperature,
+                        "usage": {
+                            "include": True
+                        }
                     },
                     timeout=30
                 )

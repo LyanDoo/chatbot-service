@@ -312,10 +312,10 @@ class PersonalDataState(State):
             user_data = get_user(sender)
             if user_data:
                 self.dialog_manager.context.user_profile = {
-                    "name": get_valid_string(user_data.get("name")),
-                    "address_name": get_valid_string(user_data.get("address_name")),
-                    "selected_phone_number": get_valid_string(user_data.get("selected_phone_number")),
-                    "email": get_valid_string(user_data.get("email")),
+                    "name": get_valid_string(user_data['data'].get("name")),
+                    "address_name": get_valid_string(user_data['data'].get("address_name")),
+                    "selected_phone_number": get_valid_string(user_data['data'].get("selected_phone_number")),
+                    "email": get_valid_string(user_data['data'].get("email")),
                 }
         key_to_del = []
         for f in self.dialog_manager.context.user_profile:

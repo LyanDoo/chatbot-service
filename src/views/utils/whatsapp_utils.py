@@ -7,7 +7,7 @@ from flask import Flask, request
 
 from src.core.dialog_manager import DialogManager
 from src.utils.message_manager import ChatHistoryManager
-from src.utils.channel import Channel
+from src.views.channel import Channel
 from src.utils.message_manager import MessageSession
 
 load_dotenv(override=True)

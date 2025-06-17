@@ -1,5 +1,5 @@
-from src.utils.tui_utils import TUIChannel
-from src.utils.whatsapp_utils import WhatsappChannel
+from src.views.utils.tui_utils import TUIChannel
+from src.views.utils.whatsapp_utils import WhatsappChannel
 
 channel = None
 channel_type = 'tui'
