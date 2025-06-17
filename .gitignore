@@ -57,3 +57,4 @@ data/chat_history.json
 data/llm_history.json
 
 /test/*
+/tests/*
