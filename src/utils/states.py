@@ -40,7 +40,7 @@ class AddressNameState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: ADDRESS_NAME STATE')
         address_name = user_input.strip().title()
-        upsert_user(sender, "address_name", address_name)
+        upsert_user(sender, address_name=address_name)
 
         # Simpan juga di local state agar langsung bisa dipakai
         self.dialog_manager.context.user_profile.setdefault("user_profile", {})["address_name"] = address_name
@@ -312,10 +312,10 @@ class PersonalDataState(State):
             user_data = get_user(sender)
             if user_data:
                 self.dialog_manager.context.user_profile = {
-                    "name": get_valid_string(user_data.get("name")),
-                    "address_name": get_valid_string(user_data.get("address_name")),
-                    "selected_phone_number": get_valid_string(user_data.get("selected_phone_number")),
-                    "email": get_valid_string(user_data.get("email")),
+                    "name": get_valid_string(user_data['data'].get("name")),
+                    "address_name": get_valid_string(user_data['data'].get("address_name")),
+                    "selected_phone_number": get_valid_string(user_data['data'].get("selected_phone_number")),
+                    "email": get_valid_string(user_data['data'].get("email")),
                 }
         key_to_del = []
         for f in self.dialog_manager.context.user_profile:
@@ -414,9 +414,9 @@ class OrderSummaryState(State):
         # logger.info('STATE: STATE_CUSTOMER_CONTACT')
         logger.info('STATE: ORDER_SUMMARY')
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
-        upsert_user(sender, "name", self.dialog_manager.context.user_profile['name'])
-        upsert_user(sender, "selected_phone_number", self.dialog_manager.context.user_profile['selected_phone_number'])
-        upsert_user(sender, "email", self.dialog_manager.context.user_profile['email'])
+        upsert_user(sender, name=self.dialog_manager.context.user_profile['name'])
+        upsert_user(sender, selected_phone_number=self.dialog_manager.context.user_profile['selected_phone_number'])
+        upsert_user(sender, email=self.dialog_manager.context.user_profile['email'])
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
         subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
         tax = subtotal * Decimal('0.1')

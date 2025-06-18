@@ -12,14 +12,21 @@ logging.basicConfig(
 )
 logger = logging.getLogger("dialog_manager")
 
-def upsert_user(phone_number, field_name, field_value):
+def upsert_user(phone_number, name="", address_name="", selected_phone_number="", email="", shops_id=1, token_input=10, token_output=10,cost=5000):
     try:
         response = requests.patch(f"{API_URL}/users/{phone_number}", json={
-            "field": field_name,
-            "value": field_value
+            "phone_number": phone_number ,
+            "name": name,
+            "address_name": address_name,
+            "selected_phone_number": selected_phone_number,
+            "email": email,
+            "shops_id": shops_id,
+            "token_input": token_input,
+            "token_output": token_output,
+            "cost": cost,
         })
         logger.info(f"Status Code: {response.status_code}")
-        logger.info("Response: {response.text}")
+        logger.info(f"Response: {response.text}")
         return response.status_code == 200
     except Exception as e:
         logger.error(f"API error: {e}")
