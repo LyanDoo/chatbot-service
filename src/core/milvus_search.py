@@ -37,7 +37,7 @@ class MilvusSearch:
         """Connect to Milvus server and load collection"""
         try:
             connections.connect(host='localhost', port='19530')
-            self.collection = Collection("prod# Testuk_oli")
+            self.collection = Collection("produk_oli")
             self.collection.load()
             logger.info("Connected to Milvus and collection loaded")
         except Exception as e:
