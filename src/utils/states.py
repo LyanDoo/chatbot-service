@@ -229,8 +229,8 @@ class ChangeProductQuantityState(State):
         return
 
 class TransitionState(State):
-    logger.info('STATE: TRANSITION_STATE')
     def handle(self, user_input, sender):
+        logger.info('STATE: TRANSITION_STATE')
         match user_input:
             case 'ProductSearchOrderState':
                 self.dialog_manager.set_state(ProductsSearchOrderState(self.dialog_manager))
