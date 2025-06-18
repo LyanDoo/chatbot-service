@@ -40,7 +40,9 @@ class AddressNameState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: ADDRESS_NAME STATE')
         address_name = user_input.strip().title()
-        upsert_user(sender, address_name=address_name)
+        upsert_user(sender, {
+            "address_name": address_name,
+        })
 
         # Simpan juga di local state agar langsung bisa dipakai
         self.dialog_manager.context.user_profile.setdefault("user_profile", {})["address_name"] = address_name
@@ -414,9 +416,15 @@ class OrderSummaryState(State):
         # logger.info('STATE: STATE_CUSTOMER_CONTACT')
         logger.info('STATE: ORDER_SUMMARY')
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
-        upsert_user(sender, name=self.dialog_manager.context.user_profile['name'])
-        upsert_user(sender, selected_phone_number=self.dialog_manager.context.user_profile['selected_phone_number'])
-        upsert_user(sender, email=self.dialog_manager.context.user_profile['email'])
+        upsert_user(sender, {
+            "name": self.dialog_manager.context.user_profile['name']
+        })
+        upsert_user(sender, {
+            "selected_phone_number": self.dialog_manager.context.user_profile['selected_phone_number']
+        })
+        upsert_user(sender, {
+            "email": self.dialog_manager.context.user_profile['email']
+        })
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
         subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
         tax = subtotal * Decimal('0.1')

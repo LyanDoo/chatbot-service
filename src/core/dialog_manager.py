@@ -68,7 +68,12 @@ class DialogManager:
         if not profile:
             user_data = get_user(sender)
             if not user_data:
-                upsert_user(sender, selected_phone_number=f"{sender}")
+                upsert_user(
+                    sender,
+                    {
+                        "selected_phone_number": sender,
+                    }
+                )
             else:
                 profile = {
                     "name": get_valid_string(user_data['data'].get("name")),
