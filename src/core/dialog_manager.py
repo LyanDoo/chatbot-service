@@ -1,4 +1,5 @@
 from src.core.ai_assistant import AIAssistant
+from src.utils.order_utility import Order
 from src.utils.utility import get_valid_string
 from src.core.milvus_search import MilvusSearch
 from src.utils.api_client import upsert_user, get_user
@@ -37,7 +38,8 @@ class DialogManager:
     def __init__(self, send_message_function, send_pdf_function):
         self.state = OpeningState(self)
         self.context = ChatContext()
-        self.searcher = MilvusSearch()
+        self.searcher = searcher
+        self.order_utility = Order()
         self.send_response = send_message_function
         self.send_pdf = send_pdf_function
         model_env = os.getenv("MODEL")
@@ -66,7 +68,7 @@ class DialogManager:
         if not profile:
             user_data = get_user(sender)
             if not user_data:
-                upsert_user(sender, phone_number=sender)
+                upsert_user(sender, phone_number=f"{sender}")
             else:
                 profile = {
                     "name": get_valid_string(user_data['data'].get("name")),

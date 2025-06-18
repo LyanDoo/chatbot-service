@@ -12,8 +12,7 @@ app = Flask(__name__, static_folder=os.path.abspath(os.path.join(os.path.dirname
 
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
 sessions = {}
-
-dialog_manager = DialogManager(send_whatsapp_message, send_whatsapp_pdf)
+user_sessions = {}
 
 def cleanup_session(sender):
     if sender in sessions:
@@ -46,12 +45,14 @@ def webhook():
                 message = messages[0]
                 sender = message["from"]
                 text = message.get("text", {}).get("body", "").strip()
+                if sender not in user_sessions:
+                    user_sessions[sender] = DialogManager(send_whatsapp_message, send_whatsapp_pdf)
 
                 session = sessions.get(sender)
                 if not session:
                     session = MessageSession(
                         sender=sender,
-                        handler_func=dialog_manager.handle_input,
+                        handler_func=user_sessions[sender].handle_input,
                         cleanup_func=cleanup_session,
                     )
                     sessions[sender] = session

@@ -1,7 +1,7 @@
 from decimal import Decimal
-from src.core.milvus_search import OrderItem
 from src.utils.api_client import upsert_user, get_user
 from src.utils.utility import get_valid_string
+from src.utils.order_utility import OrderItem
 import logging
 import sys
 
@@ -458,7 +458,7 @@ class OrderConfirmationState(State):
                 "email": self.dialog_manager.context.user_profile['email'],
                 "contact": self.dialog_manager.context.user_profile['selected_phone_number'],
             }
-            order_data = self.dialog_manager.searcher.save_order_with_items(self.dialog_manager.context.cart_items, customer_info)
+            order_data = self.dialog_manager.order_utility.save_order_with_items(self.dialog_manager.context.cart_items, customer_info)
             if order_data:
                 self.dialog_manager.send_response(
                     sender,
