@@ -43,7 +43,6 @@ class Order:
         self.load_orders()
         logger.info('Orders loaded')
         self.invoice_generator = InvoiceGenerator(INVOICE_DIR)
-        self.orders = None
 
     def load_orders(self):
         """Load existing orders from JSON file"""
