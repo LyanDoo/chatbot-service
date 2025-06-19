@@ -16,6 +16,12 @@ logging.basicConfig(
 class LLM():
     def __init__(self, model):
         self.model = model
+        self.model_usage = {
+            'input_tokens': 0,
+            'output_tokens': 0,
+            'total_tokens': 0,
+            'cost': 0
+        }
         self.api_key = os.getenv('OPENROUTER_API_KEY')
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables")
@@ -50,6 +56,9 @@ class LLM():
                         "model": self.model,
                         "messages": messages,
                         "temperature": temperature,
+                        "usage": {
+                            "include": True
+                        }
                     },
                     timeout=30
                 )
@@ -58,6 +67,10 @@ class LLM():
                     try:
                         res_json = res.json()
                         print("✅ API response:", res_json)  # Add this
+                        self.model_usage['input_tokens'] += res_json['usage']['prompt_tokens']
+                        self.model_usage['output_tokens'] += res_json['usage']['completion_tokens']
+                        self.model_usage['total_tokens'] += res_json['usage']['total_tokens']
+                        self.model_usage['cost'] += res_json['usage']['cost']
                         return res_json["choices"][0]["message"]["content"]
                     except Exception as e:
                         logger.error(f"Unexpected response format: {res.json()}")
@@ -85,8 +98,12 @@ class LLM():
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
-            # print(completion.choices)
-            # print(completion.choices[0].message.content)
+
+            self.model_usage['input_tokens'] += completion.usage.prompt_tokens
+            self.model_usage['output_tokens'] += completion.usage.completion_tokens
+            self.model_usage['total_tokens'] += completion.usage.total_tokens
+            # Tidak ada penambahan cost karena menggunakan LLM Local
+
             return completion.choices[0].message.content
         except Exception as e:
             print(f"Error: {e}")

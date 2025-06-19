@@ -475,6 +475,7 @@ class OrderConfirmationState(State):
                     f"Order ID: {order_data['order_id']}\n\n"
                     "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
                     f"Tim kami akan segera menghubungi {address_name} untuk proses pembayaran ya 😊")
+                self.dialog_manager.context.purchased_items_invoice_path.append(order_data['invoice_path'])
                 self.dialog_manager.channel.send_pdf(
                     sender,
                     order_data['invoice_path'],
