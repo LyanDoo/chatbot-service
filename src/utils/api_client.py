@@ -40,4 +40,3 @@ def get_user(phone_number):
     except Exception as e:
         logger.error(f"API error: {e}")
         return False
-

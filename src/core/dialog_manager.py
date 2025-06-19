@@ -35,13 +35,12 @@ class ChatContext:
         self.modified_order = None
 
 class DialogManager:
-    def __init__(self, send_message_function, send_pdf_function):
+    def __init__(self):
         self.state = OpeningState(self)
         self.context = ChatContext()
         self.searcher = searcher
         self.order_utility = Order()
-        self.send_response = send_message_function
-        self.send_pdf = send_pdf_function
+        self.channel = None
         model_env = os.getenv("MODEL")
         if not model_env:
             raise ValueError("MODEL not found in environment variables")
@@ -53,7 +52,7 @@ class DialogManager:
     def handle_input(self, user_input, sender):
         if user_input.lower() == "exit":
             address_name = self.context.user_profile.get('address_name','')
-            self.send_response(
+            self.channel.send_message(
                 sender,
                 f"Terima kasih udah mampir ke Oli Indonesia Jaya ya {address_name}! 🙏\n\n"
                 "Kalau butuh bantuan lagi, jangan ragu buat chat Davina ya! Sampai ketemu lagi! 👋✨")
