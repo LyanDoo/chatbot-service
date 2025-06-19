@@ -16,7 +16,7 @@ class InvoiceGenerator:
     def create_invoice_pdf(self, order_data):
         """Generate PDF invoice for order"""
         try:
-            filename = f"invoice_{order_data['order_id']}.pdf"
+            filename = f"invoice_{order_data['order_id']}_{order_data['customer_name']}.pdf"
             filepath = os.path.join(self.output_dir, filename)
 
             doc = SimpleDocTemplate(filepath, pagesize=letter)

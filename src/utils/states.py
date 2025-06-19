@@ -1,7 +1,7 @@
 from decimal import Decimal
-from src.core.milvus_search import OrderItem
 from src.utils.api_client import upsert_user, get_user
 from src.utils.utility import get_valid_string
+from src.utils.order_utility import OrderItem
 import logging
 import sys
 
@@ -40,7 +40,9 @@ class AddressNameState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: ADDRESS_NAME STATE')
         address_name = user_input.strip().title()
-        upsert_user(sender, "address_name", address_name)
+        upsert_user(sender, {
+            "address_name": address_name,
+        })
 
         # Simpan juga di local state agar langsung bisa dipakai
         self.dialog_manager.context.user_profile.setdefault("user_profile", {})["address_name"] = address_name
@@ -49,7 +51,7 @@ class AddressNameState(State):
         self.dialog_manager.channel.send_message(sender, welcome)
 
         self.dialog_manager.context.is_greeted = True
-        self.dialog_manager.set_state(OpeningState(self.dialog_manager))  # tetap di initial untuk proses intent selanjutnya
+        self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
         return
 
 class InitialIntentDetectionState(State):
@@ -414,9 +416,15 @@ class OrderSummaryState(State):
         # logger.info('STATE: STATE_CUSTOMER_CONTACT')
         logger.info('STATE: ORDER_SUMMARY')
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
-        upsert_user(sender, "name", self.dialog_manager.context.user_profile['name'])
-        upsert_user(sender, "selected_phone_number", self.dialog_manager.context.user_profile['selected_phone_number'])
-        upsert_user(sender, "email", self.dialog_manager.context.user_profile['email'])
+        upsert_user(sender, {
+            "name": self.dialog_manager.context.user_profile['name']
+        })
+        upsert_user(sender, {
+            "selected_phone_number": self.dialog_manager.context.user_profile['selected_phone_number']
+        })
+        upsert_user(sender, {
+            "email": self.dialog_manager.context.user_profile['email']
+        })
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
         subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
         tax = subtotal * Decimal('0.1')
@@ -458,7 +466,7 @@ class OrderConfirmationState(State):
                 "email": self.dialog_manager.context.user_profile['email'],
                 "contact": self.dialog_manager.context.user_profile['selected_phone_number'],
             }
-            order_data = self.dialog_manager.searcher.save_order_with_items(self.dialog_manager.context.cart_items, customer_info)
+            order_data = self.dialog_manager.order_utility.save_order_with_items(self.dialog_manager.context.cart_items, customer_info)
             if order_data:
                 self.dialog_manager.channel.send_message(
                     sender,
@@ -467,6 +475,7 @@ class OrderConfirmationState(State):
                     f"Order ID: {order_data['order_id']}\n\n"
                     "Invoice preorder pesanan akan segera kami kirimkan ke email dan Whatsapp yang sudah diberikan.\n"
                     f"Tim kami akan segera menghubungi {address_name} untuk proses pembayaran ya 😊")
+                self.dialog_manager.context.purchased_items_invoice_path.append(order_data['invoice_path'])
                 self.dialog_manager.channel.send_pdf(
                     sender,
                     order_data['invoice_path'],

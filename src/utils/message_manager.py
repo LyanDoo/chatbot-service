@@ -30,9 +30,7 @@ class MessageSession:
         full_text = "\n".join(self.messages)
         self.chat_history_manager.add_message(self.sender, 'user', full_text, self.timestamp)
         print(f"[Session] Proses pesan dari {self.sender}: \n{full_text}")
-        skip_prompt = self.handler_func(full_text, self.sender)
-        while skip_prompt:
-            skip_prompt = self.handler_func(full_text, self.sender)
+        self.handler_func(full_text, self.sender)
         self.messages.clear()
         self.timer = None
 
