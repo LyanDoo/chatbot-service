@@ -1,12 +1,18 @@
 import logging
 from sentence_transformers import SentenceTransformer
 from pymilvus import connections, Collection
+from pathlib import Path
 import sys
 import os
 
 # Constants
-INVOICE_DIR = "public/invoices"
-ORDER_DB_PATH = "milvus_orders.json"
+INVOICE_DIR = Path("public/invoices")
+ORDER_DB_PATH = Path("milvus_orders.json")
+embedding_model = os.getenv("EMBEDDING_MODEL")
+milvus_collection_name = os.getenv("MILVUS_COLLECTION_NAME")
+milvus_host = os.getenv("MILVUS_HOST")
+milvus_port = os.getenv("MILVUS_PORT")
+logs_path = Path("logs/milvus_search.log")
 
 # Create invoice directory if not exists
 os.makedirs(INVOICE_DIR, exist_ok=True)
@@ -15,7 +21,7 @@ os.makedirs(INVOICE_DIR, exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[logging.FileHandler("logs/milvus_search.log"), logging.StreamHandler(sys.stdout)]
+    handlers=[logging.FileHandler(logs_path), logging.StreamHandler(sys.stdout)]
 )
 logger = logging.getLogger("milvus_search")
 
@@ -28,16 +34,16 @@ class MilvusSearch:
     def __init__(self):
         self.collection = None
 
-        self.model = SentenceTransformer('intfloat/multilingual-e5-base')
-        logger.info('SentenceTransformer loaded')
+        self.model = SentenceTransformer(embedding_model)
+        logger.info('Embedding model loaded')
         self.connect_milvus()
         logger.info('Milvus connected')
 
     def connect_milvus(self):
         """Connect to Milvus server and load collection"""
         try:
-            connections.connect(host='localhost', port='19530')
-            self.collection = Collection("produk_oli")
+            connections.connect(host=milvus_host, port=milvus_port)
+            self.collection = Collection(milvus_collection_name)
             self.collection.load()
             logger.info("Connected to Milvus and collection loaded")
         except Exception as e:

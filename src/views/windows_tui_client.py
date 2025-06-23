@@ -5,10 +5,10 @@ import sys
 import time
 
 # Konfigurasi UDS
-UDS_PATH = "/tmp/chatbot_uds_socket"
+HOST = '127.0.0.1'  # Alamat IP server (localhost)
+PORT = 12345  # Port yang sama dengan server
 
-client_socket = None  # Variabel global untuk socket klien
-
+client_socket = None
 
 def receive_output_from_main():
     """Menerima output dari program utama dan menampilkannya."""
@@ -63,8 +63,8 @@ def connect_to_main():
     global client_socket
     while True:
         try:
-            client_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            client_socket.connect(UDS_PATH)
+            client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client_socket.connect((HOST, PORT))
             print("[UI] Terhubung ke chatbot!")
             break
         except FileNotFoundError:

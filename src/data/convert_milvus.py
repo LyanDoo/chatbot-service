@@ -1,4 +1,5 @@
 import pandas as pd
+from pathlib import Path
 from tqdm import tqdm
 from sentence_transformers import SentenceTransformer
 from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Collection, list_collections
@@ -7,7 +8,8 @@ from pymilvus import connections, FieldSchema, CollectionSchema, DataType, Colle
 print("🔌 Connecting to Milvus...")
 connections.connect(host='localhost', port='19530')
 
-collection_name = "produk_oli"
+collection_name = "produk"
+path_data = Path('data/data_oli.csv')
 
 # Step 2: Delete collection if exists
 if collection_name in list_collections():
@@ -25,7 +27,7 @@ fields = [
     FieldSchema(name="embedding", dtype=DataType.FLOAT_VECTOR, dim=768)
 ]
 
-schema = CollectionSchema(fields, description="Produk oli dengan vector embedding")
+schema = CollectionSchema(fields, description="Produk dengan vector embedding")
 collection = Collection(name=collection_name, schema=schema)
 print(f"✅ Collection '{collection_name}' created.")
 
@@ -40,7 +42,8 @@ collection.create_index(field_name="embedding", index_params=index_params)
 
 # Step 5: Read CSV and encode
 print("📄 Reading CSV...")
-df = pd.read_csv("../../data/data_oli.csv")  # absolute path
+print(Path.cwd())
+df = pd.read_csv(path_data)  # absolute path
 df.columns = df.columns.str.strip()
 
 print("📦 Loading embedding model...")

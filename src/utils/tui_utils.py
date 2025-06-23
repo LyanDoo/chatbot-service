@@ -80,14 +80,6 @@ class TUIChannel(Channel):
             )
             self.sessions[recipient] = session
         session.add_message(user_input)
-        # response = f"Echo dari Chatbot: Anda mengatakan '{user_input}'"
-        # if user_input.lower() == "halo":
-        #     response = "Halo juga! Ada yang bisa saya bantu?"
-        # elif user_input.lower() == "keluar":
-        #     response = "Sampai jumpa! Menutup koneksi..."
-        #     self.send_message(recipient, response)  # Kirim pesan perpisahan
-        #     self.stop()  # Hentikan server setelah pesan keluar dikirim
-        #     return  # Keluar dari fungsi
 
     def _cleanup_session(self, sender):
         """
