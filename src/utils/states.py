@@ -1,9 +1,17 @@
 from decimal import Decimal
+from dotenv import load_dotenv
+from sympy import resultant
+
 from src.utils.api_client import upsert_user, get_user
 from src.utils.utility import get_valid_string
 from src.utils.order_utility import OrderItem
 import logging
 import sys
+import os
+
+# Load environment variables
+load_dotenv(override=True)
+cs_bot_name = os.getenv("CS_BOT_NAME")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -33,7 +41,7 @@ class OpeningState(State):
             self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
             return
         else:
-            self.dialog_manager.channel.send_message(sender, "Halo Kak, ada yang bisa Davina bantu lagi?")
+            self.dialog_manager.channel.send_message(sender, f"Halo Kak, ada yang bisa {cs_bot_name} bantu lagi?")
             self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))
 
 class AddressNameState(State):
@@ -60,23 +68,23 @@ class InitialIntentDetectionState(State):
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         user_intent = self.dialog_manager.ai_assistant.detect_intent(user_input)
         if user_intent == 'recommendation':
-            self.dialog_manager.channel.send_message(sender, f"Oke, sebentar yaa {address_name}. Davina carikan rekomendasinyaa")
+            self.dialog_manager.channel.send_message(sender, f"Oke, sebentar yaa {address_name}. {cs_bot_name} carikan rekomendasinyaa")
             self.dialog_manager.set_state(RecommendationState(self.dialog_manager))
             self.dialog_manager.handle_input(user_input, sender)
         elif user_intent == 'direct_search':
             self.dialog_manager.channel.send_message(sender,
-                                  f"Oke, sebentar yaa {address_name}. Davina carikan produknyaa")
+                                  f"Oke, sebentar yaa {address_name}. {cs_bot_name} carikan produknyaa")
             self.dialog_manager.set_state(ProductsSearchOrderState(self.dialog_manager))
             self.dialog_manager.handle_input(user_input, sender)
         else:
             self.dialog_manager.channel.send_message(
                 sender,
-                f"Waduh, maaf ya {address_name}! Davina tidak mengerti dan tidak bisa melakukan itu. Bisa tolong chat lagi {address_name}?")
+                f"Waduh, maaf ya {address_name}! {cs_bot_name} tidak mengerti dan tidak bisa melakukan itu. Bisa tolong chat lagi {address_name}?")
 
 class RecommendationState(State):
     def handle(self, user_input, sender):
         logger.info('STATE: RECOMMENDATION STATE')
-        msg, results = self.dialog_manager.ai_assistant.get_oil_recommendation(user_input, self.dialog_manager.searcher.search)
+        msg, results = self.dialog_manager.ai_assistant.get_recommendation(user_input, self.dialog_manager.searcher.search)
         self.dialog_manager.context.last_recommendations = results
         if self.dialog_manager.context.last_recommendations:
             self.dialog_manager.channel.send_message(sender, msg)
@@ -84,7 +92,7 @@ class RecommendationState(State):
             return
         else:
             self.dialog_manager.channel.send_message(sender,
-                                  "Maaf aku ga nemuin produknya nih, ada produk lain yang mau Davina rekomendasi?")
+                                  "Maaf aku ga nemuin produknya nih, ada produk lain yang mau {cs_bot_name} rekomendasi?")
             return
 
 class ProcessOrderFromContextState(State):
@@ -130,16 +138,16 @@ class ProcessOrderFromContextState(State):
             if not self.dialog_manager.context.cart_items:  # If no valid orders
                 return
 
-        self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊")
+        self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah {cs_bot_name} catat ya 😊")
         self.dialog_manager.channel.send_message(sender,
-                                          f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa")
+                                          f"untuk proses selanjutnya, {cs_bot_name} akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa")
         self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
         self.dialog_manager.handle_input('__next__', sender)
         return
 
 class ProductsSearchOrderState(State):
     def handle(self, user_input, sender):
-        logger.info('STATE: DIRECT SEARCH PRODUCT')
+        logger.info('STATE: PRODUCTS SEARCH_ORDER STATE')
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
         order_items = []
         invalid_orders = []
@@ -202,9 +210,9 @@ class ProductsSearchOrderState(State):
                 self.dialog_manager.state_before = 'ProductSearchOrderState'
                 self.dialog_manager.channel.send_message(sender, f'{address_name}, untuk produk {self.dialog_manager.context.invalid_qty[0]} mau berapa?')
                 return
-            self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah Davina catat ya 😊")
+            self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah {cs_bot_name} catat ya 😊")
             self.dialog_manager.channel.send_message(sender,
-                                  f"untuk proses selanjutnya, Davina akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa")
+                                  f"untuk proses selanjutnya, {cs_bot_name} akan buatkan invoice preorder untuk barang yang {address_name} pesan yaaa")
 
             self.dialog_manager.set_state(PersonalDataState(self.dialog_manager))
             self.dialog_manager.handle_input('__next__', sender)
@@ -257,7 +265,7 @@ class PerProductQueryState(State):
             nama = result['nama_barang']
             qty = order_not_detail[0][1]
             order_items.append(OrderItem(product=result, quantity=qty))
-            self.dialog_manager.channel.send_message(sender, f"👍 {address_name} memilih: {nama}" + (f"sejumlah {qty} buah" if not qty== -1 else ""))
+            self.dialog_manager.channel.send_message(sender, f"👍 {address_name} memilih: {nama}" + (f" sejumlah {qty} buah" if not qty== -1 else ""))
         order_not_detail.pop(0)
         self.dialog_manager.context.cart_items = order_items
         if order_not_detail:
@@ -295,7 +303,7 @@ class PerProductQueryState(State):
 
             self.dialog_manager.channel.send_message(sender, summary)
             self.dialog_manager.channel.send_message(sender,
-                                  f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n")
+                                  f"Pesanannya sudah sesuai {address_name} {first_name} atau ada yang mau ditambah? 😊\n\n")
             self.dialog_manager.context.order_summary = order_summary
             self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
             return
@@ -356,7 +364,7 @@ class PersonalDataState(State):
         if all(k in self.dialog_manager.context.user_profile for k in ["name", "email", "selected_phone_number"]):
             self.dialog_manager.set_state(PersonalDataVerifyState(self.dialog_manager))
             self.dialog_manager.channel.send_message(sender, (
-                f"Berikut data {address_name} yang Davina catat:\n\n"
+                f"Berikut data {address_name} yang {cs_bot_name} catat:\n\n"
                 f"• Nama: {self.dialog_manager.context.user_profile['name']}\n"
                 f"• Email: {self.dialog_manager.context.user_profile['email']}\n"
                 f"• No. WhatsApp: {self.dialog_manager.context.user_profile['selected_phone_number']}\n\n"
@@ -446,7 +454,7 @@ class OrderSummaryState(State):
 
         self.dialog_manager.channel.send_message(sender, summary)
         self.dialog_manager.channel.send_message(sender,
-                              f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n")
+                              f"Pesanannya sudah sesuai {address_name} {first_name} atau ada yang mau ditambah? 😊\n\n")
         self.dialog_manager.context.order_summary = order_summary
         self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
 
@@ -491,7 +499,7 @@ class OrderConfirmationState(State):
         elif response['intent'] == "cancel":
             self.dialog_manager.channel.send_message(
                 sender,
-                f"Baik {address_name} {first_name}, pesanan Davina batalkan dahulu ya.\n"
+                f"Baik {address_name} {first_name}, pesanan {cs_bot_name} batalkan dahulu ya.\n"
                 "Kalau butuh bantuan lagi, langsung ketik aja ya apa yang dibutuhkan 😊")
             self.dialog_manager.set_state(OpeningState(self.dialog_manager))
         elif response['intent'] == "modify":
@@ -502,7 +510,7 @@ class OrderConfirmationState(State):
         else:  # Handle unclear responses
             self.dialog_manager.channel.send_message(
                 sender,
-                f"Maaf {address_name} {first_name}, Davina kurang paham maksudnya 😅\n"
+                f"Maaf {address_name} {first_name}, {cs_bot_name} kurang paham maksudnya 😅\n"
                 "Mohon konfirmasi ya:\n"
                 "- Kalau sudah sesuai, bisa ketik 'iya'\n"
                 "- Kalau mau diubah, bisa ketik 'tidak'\n"
@@ -560,8 +568,7 @@ class OrderModifyState(State):
             self.dialog_manager.context.ambiguous_product_query = order_not_detail
             self.dialog_manager.set_state(PerProductQueryState(self.dialog_manager))
             return
-        self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
-        self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah Davina rubah ya 😊")
+        self.dialog_manager.channel.send_message(sender, f"Baik {address_name}, pesanan sudah {cs_bot_name} rubah ya 😊")
 
         first_name = self.dialog_manager.context.user_profile['name'].split()[0]
         subtotal = sum(i.line_total for i in self.dialog_manager.context.cart_items)
@@ -584,7 +591,7 @@ class OrderModifyState(State):
 
         self.dialog_manager.channel.send_message(sender, summary)
         self.dialog_manager.channel.send_message(sender,
-                              f"Pesanannya sudah sesuai {address_name} {first_name}? 😊\n\n")
+                              f"Pesanannya sudah sesuai {address_name} {first_name} atau ada yang mau ditambah? 😊\n\n")
         self.dialog_manager.context.order_summary = order_summary
         self.dialog_manager.set_state(OrderConfirmationState(self.dialog_manager))
         return

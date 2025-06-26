@@ -9,7 +9,7 @@ print("🔌 Connecting to Milvus...")
 connections.connect(host='localhost', port='19530')
 
 collection_name = "produk"
-path_data = Path('data/data_oli.csv')
+path_data = Path('data/data_produk.csv')
 
 # Step 2: Delete collection if exists
 if collection_name in list_collections():

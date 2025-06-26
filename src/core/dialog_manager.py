@@ -39,7 +39,7 @@ class ChatContext:
         self.order_summary = None
         self.modified_order = None
         self.last_activity_timestamp = None
-        self.timeout_minutes = None
+        self.timeout_minutes = 10
         self.purchased_items_invoice_path = []
 
 class DialogManager:
@@ -54,7 +54,6 @@ class DialogManager:
             raise ValueError("MODEL not found in environment variables")
         self.ai_assistant = AIAssistant(self.model_env)
         self.context.last_activity_timestamp = None
-        self.context.timeout_minutes = 10
 
     def set_state(self, state):
         self.state = state
@@ -115,6 +114,7 @@ class DialogManager:
         logger.info(f"Token output: {token_output}")
         logger.info(f"Cost: {cost}")
         create_user_transaction(self.sender, 1, token_input, token_output, self.context.purchased_items_invoice_path)
+        del self.ai_assistant.model
         self.ai_assistant.model = LLM(self.model_env)
         self.set_state(OpeningState(self))
 

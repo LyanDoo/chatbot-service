@@ -98,13 +98,15 @@ class LLM():
                 max_tokens=max_tokens,
                 temperature=temperature,
             )
-
+            response = completion.choices[0].message.content
             self.model_usage['input_tokens'] += completion.usage.prompt_tokens
             self.model_usage['output_tokens'] += completion.usage.completion_tokens
             self.model_usage['total_tokens'] += completion.usage.total_tokens
             # Tidak ada penambahan cost karena menggunakan LLM Local
-
-            return completion.choices[0].message.content
+            logger.info("LLM Successful")
+            print(f"LLM Response : {response}")
+            return response
         except Exception as e:
             print(f"Error: {e}")
+            logger.error(f"LLM Error: {e}")
             print("Pastikan server vLLM berjalan dan model yang kamu pilih kompatibel.")

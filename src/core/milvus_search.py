@@ -51,7 +51,7 @@ class MilvusSearch:
             raise
 
 
-    def search(self, query: str) -> list:
+    def search(self, query: str, category = None, limit = 5) -> list:
         """Search for similar products in Milvus, with fallback to exact name matching"""
         try:
             preprocessed_query = query.strip()
@@ -61,14 +61,23 @@ class MilvusSearch:
                 "metric_type": "L2",
                 "params": {"nprobe": 10}
             }
-
-            results = self.collection.search(
-                data=[embedding],
-                anns_field="embedding",
-                param=search_params,
-                limit=5,
-                output_fields=["kode", "nama_barang", "harga", "stok", "kategori"]
-            )
+            if not category:
+                results = self.collection.search(
+                    data=[embedding],
+                    anns_field="embedding",
+                    param=search_params,
+                    limit=limit,
+                    output_fields=["kode", "nama_barang", "harga", "stok", "kategori"]
+                )
+            else:
+                results = self.collection.search(
+                    data=[embedding],
+                    anns_field="embedding",
+                    param=search_params,
+                    limit=limit,
+                    output_fields=["kode", "nama_barang", "harga", "stok", "kategori"],
+                    expr=f"kategori == '{category}'"
+                )
 
             hits = results[0]
             final_results = []

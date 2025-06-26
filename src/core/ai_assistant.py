@@ -1,12 +1,19 @@
 import logging
 import json
+import os
 import sys
 from typing import List
 from dotenv import load_dotenv
 from src.utils.llm_model import LLM
+from src.data import kategori_produk
 
 # Load environment variables
 load_dotenv(override=True)
+cs_bot_name = os.getenv("CS_BOT_NAME")
+company_name = os.getenv("COMPANY_NAME")
+kategori_produk_list = ",".join(kategori_produk)
+
+# Logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -37,9 +44,10 @@ class AIAssistant:
         self.complete_prompt_task = [
             {
                 'role': 'system',
-                'content': """
-                                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
-                                                Bengkel Bahari menjual berbagai macam oli motor.
+                'content': f"""
+                                                Kamu adalah Customer Service pada Perusahaan "{company_name}".
+                                                {company_name} menjual berbagai macam produk, berikut dibawah ini adalah kategori produknya
+                                                {kategori_produk_list}
                                                 Nah tugas kamu adalah, kamu akan melakukan tugas yang diberikan berdasarkan prompt input dari customer.
                                                 Tugasnya seperti klasifikasi, merangkum, membuat json, membuat python dictionary, dan lain-lain.
                                                 Sebelum prompt user diberikan, kamu akan diberikan konteks dan format cara menjawabnya yang tepat.
@@ -51,18 +59,16 @@ class AIAssistant:
         self.complete_prompt_cs = [
             {
                 'role': 'system',
-                'content': """
-                                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "General Distributor".
-                                                Nama kamu adalah Davina.
+                'content': f"""
+                                                Kamu adalah Customer Service pada Perusahaan Bengkel Motor "{company_name}".
+                                                Nama kamu adalah {cs_bot_name}.
                                                 Kamu akan menjawab dengan menggunakan bahasa yang santai, chill, dan natural jangan terlalu formal tapi tetap sopan.
-                                                Kalo kamu customer mengenalkan namanya, panggil kak beserta namanya. Misalnya Kak Nia (contoh saja)
                                                 Sapa seperti 'halo', 'hai' dan lainnya hanya dilakukan pada awal chat, tidak perlu setiap chat kamu taruh sapaan lagi.
-                                                Produk kamu adalah oli motor dengan berbagai macam merek oli.
+                                                Produk kamu adalah {kategori_produk}.
                                                 kamu harus paham dalam penyusunan paragrafnya agar terlihat bagus.
-                                                Kamu hanya menjawab berdasarkan pengetahuan/konteks akan oli motor yang akan diberikan bersamaan dengan prompt user.
                                                 Sebelum menjawab prompt customer, kamu WAJIB membaca konteks yang diberikan.
                                                 Setiap input prompt dimasukan di dalam tanda petik dua.
-                                                Jangan memberikan informasi tambahan kecuali diperintahkan di dalam konteks
+                                                Jangan memberikan informasi tambahan.
                                                 """
             }
         ]
@@ -70,7 +76,7 @@ class AIAssistant:
     def introduction(self, user_profile=None):
         logger.info('introduction called')
         base_prompt_content = """
-    Tugasmu adalah memberikan perkenalan kepada customer, jika dibawah ini disertakan data user, maka hanya berikan sapaan. Jangan kenalkan dirimu lagi.
+    Tugasmu adalah memberikan perkenalan kepada customer atas siapa namamu dan kamu kerja dimana sebagai apa hanya jika dibawah disertakan data user. Jika tidak, maka hanya berikan sapaan dan jangan kenalkan dirimu lagi.
     Kemudian tanyakan apa yang bisa kamu bantu.
     Jangan menambah informasi apapun.
     ingat bahasanya santai saja tapi sopan.
@@ -104,29 +110,28 @@ class AIAssistant:
         })
         return llm_intro
 
-    def get_oil_recommendation(self, vehicle_info: str, search_callback):
+    def get_recommendation(self, vehicle_info: str, search_callback):
         """Get oil recommendations using OpenRouter AI"""
-        logger.info('get oil recommendation called')
+        logger.info('get recommendation called')
         try:
+            nama_produk, category = self.detect_object_category(vehicle_info)
             self.complete_prompt_task.append({
                 "role": "user",
                 "content": f"""
-                                Kamu adalah ahli oli motor dengan pengetahuan mendalam.
-                                Berikan 5 rekomendasi oli yang paling cocok berdasarkan, jangan cuma 1:
-                                - Spesifikasi mesin
-                                - Jenis penggunaan (harian/sport)
-                                - Kondisi cuaca Indonesia
-                                - Ketersediaan di pasaran
+                                Kamu adalah ahli dengan pengetahuan mendalam.
+                                Berikan 5 rekomendasi produk yang paling cocok jangan cuma 1:
 
                                 Format output harus:
-                                1. [Merek] [Tipe] [SAE Grade]
-                                2. [Merek] [Tipe] [SAE Grade]
-                                3. [Merek] [Tipe] [SAE Grade]
+                                1. [Merek] [Tipe]
+                                2. [Merek] [Tipe]
+                                3. [Merek] [Tipe]
+                                4. [Merek] [Tipe]
+                                5. [Merek] [Tipe]
 
                                 Urutan paling atas harus dari terbaik menurut pengetahuanmu
                                 ikuti format outputnya, JANGAN menambah penjelasan apapun karena saya ingin memasukan outputnya ke dalam program.
                                 Berikut adalah promptnya
-                                '{vehicle_info}'
+                                '{nama_produk}'
                                 """
             })
 
@@ -141,9 +146,8 @@ class AIAssistant:
             products = []
             for line in llm_response_task.split('\n'):
                 if line.strip() and line[0].isdigit():
-                    # Extract oil name and search
-                    oil_spec = line.split('.')[1].strip()
-                    results = search_callback(oil_spec)
+                    prod_spec = line.split('.')[1].strip()
+                    results = search_callback(prod_spec, category, 1)
                     if results:
                         products.append(results[0])
             context = ""
@@ -151,13 +155,13 @@ class AIAssistant:
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
                 context += "   Harga: Rp" + str(product['harga']) + '\n'
                 context += "   Stok: " + str(product['stok']) + '\n'
-
+            print(products)
             if products:
                 prompt_cs_rekomendasi = f"""
 Tugasmu adalah memberikan rekomendasi berdasarkan konteks data yang akan saya berikan dibawah.
 Berikut adalah prompt dari customer
 '{vehicle_info}'
-Berikut adalah konteks data dari bengkel
+Berikut adalah konteks data dari knowledge base
 '
 {context}
 '
@@ -166,7 +170,6 @@ Harap diperhatikan, urutan response yang kamu berikan HARUS sesuai urutan kontek
 Untuk data urutan pertama dan kedua, berikan tambahan emoji ✨ di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
 Harap diperhatikan, stok tidak usah ditampilkan. Tetapi dilihat, jika semua list barang stoknya ada, maka beri tahu bahwa semua barang stoknya ada.
 Jika salah satu stok tidak ada, perjelas bahwa produk tersebut barangnya sedang tidak ada stok.
-Jika konteks data dari bengkel hanya satu atau sedikit, tampilkan saja apa yang ada dan berikan emojinya juga
 Kemudian tanyakan ke customer produk nomor berapa yang mau dipesan dan berapa jumlahnya.
 
 ikuti perintah saya diatas, JANGAN memberikan rekomendasi kosong, dan JANGAN berikan informasi apapun diluar konteks
@@ -216,6 +219,36 @@ Berikut adalah prompt user
         })
         return llm_detect_intent_response
 
+    def detect_object_category(self, user_input):
+        logger.info('detect object and category called')
+        self.complete_prompt_task.append({
+            "role": "user",
+            "content":"""
+Customer meminta rekomendasi terkait produk kamu.
+Sekarang tugasmu adalah mengenali nama produk yang dicari dan kategori yang ada pada prompt customer.
+kategorinya kamu tebak dri list ini
+"""+kategori_produk_list+"""
+buat dalam json sererti contoh dibawah:
+{
+"Nama Produk": "nama_produk",
+"Kategori": "nama_kategori"
+}
+misal: saya mau minta rekomendasi oli motor yamaha
+{
+"Nama Produk": "Yamaha",
+"Kategori": "Oli Motor"
+}
+jangan tambah informasi lain
+berikut dibawah ini adalah prompt dari customer
+"""+user_input})
+        llm_detect_object_category_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        self.complete_prompt_task.append({
+            "role": "assistant",
+            "content":llm_detect_object_category_response
+        })
+        result = json.loads(llm_detect_object_category_response)
+        return (result['Nama Produk'], result['Kategori'])
+
     def detect_object(self, user_input):
         logger.info('detect object called')
         self.complete_prompt_task.append({
@@ -255,11 +288,11 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Motul 300V" : 15,
     "Oli Castrol Power1 Scoot" : 10
 }
-Jika jumlah tidak diketahui tulis -1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+PERHATIKAN, Jika jumlah tidak diketahui atau tidak ditulis di prompt customer, masukan nilai -1. JANGAN PERNAH MENEBAK JIKA CUSTOMER TIDAK MENULIS/MENYEBUTKAN ANGKA SECARA EKSPLISIT TERMASUK MENULIS 1, AWAS. 
 List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah prompt customer
-'""" + user_input + """'"""
+""" + user_input
         })
         llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
@@ -289,13 +322,24 @@ maka format responnya adalah dalam bentuk json sperti ini:
     "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 15,
     "Oli Castrol Power1 Scooter 10W-30 (1L)" : 10
 }
-Jika jumlah tidak diketahui tulis -1. ika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
+
+misal input prompt customer adalah
+--beli motul
+--1
+--oli motul
+maka format responnya adalah dalam bentuk json sperti ini:
+{
+    "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : -1,
+}
+
+PERHATIKAN, Jika jumlah tidak diketahui atau tidak ditulis di prompt customer, masukan nilai -1. JANGAN PERNAH MENEBAK JIKA CUSTOMER TIDAK MENULIS/MENYEBUTKAN ANGKA SECARA EKSPLISIT TERMASUK MENULIS 1, AWAS. 
+Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
 List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah contextnya
-'"""+context+"""'
+"""+context+"""
 Berikut adalah prompt customer
-'"""+user_input+"""'"""
+"""+user_input
         })
         llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
         self.complete_prompt_task.append({
@@ -346,39 +390,64 @@ Tugas kamu adalah:
 {
   "intent": "confirm" | "reject" | "modify" | "cancel",
   "modifications": {
-      "product name": quantity (int)
+      "product name": quantity (int),
+      "product name 2": quantity (int),
+      ...
   }
 }
 
 Penjelasan intent:
 - "confirm": jika customer mengkonfirmasi bahwa pesanan sudah benar.
 - "reject": jika customer menyatakan pesanan salah tanpa memberikan detail baru.
-- "modify": jika customer menyebutkan perubahan spesifik pada pesanan.
+- "modify": jika customer menyebutkan perubahan spesifik pada pesanan atau mau nambah pesanan.
 
 Contoh:
 
-Contoh Data Order:
-Oke Pak Rolyando, ini detail pesanannya ya:
+Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
 * Oli Yamalube Sport 10W-40 (4L)
   10 pcs x Rp290,000 = Rp2,900,000
+  
 Input: "Saya mau ganti olinya jadi oli Castrol, jumlahnya 5 botol. Yamalube tetap ada tapi 3 botol"
 Output:
 {
   "intent": "modify",
   "modifications": {
-      "Oli Castrol": 5,
-      "Oli Yamalube Sport 10W-40 (4L)": 3
+      "Oli Yamalube Sport 10W-40 (4L)": 3,
+      "Oli Castrol": 5
   }
 }
 
-Input: "Iya, pesanannya sudah benar."
+Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
+* Oli Yamalube Sport 10W-40 (4L)
+  10 pcs x Rp290,000 = Rp2,900,000
+Input: "Saya mau nambah oli castrol" (case mau nambah produk, tetap pertahankan yang lama)
+Output:
+{
+  "intent": "modify",
+  "modifications": {
+      "Oli Yamalube Sport 10W-40 (4L)": 3,
+      "Oli Castrol": -1
+  }
+}
+
+Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
+* Oli Yamalube Sport 10W-40 (4L)
+  10 pcs x Rp290,000 = Rp2,900,000
+Input: "Iya, pesanannya sudah benar." (case konfirmasi)
 Output:
 {
   "intent": "confirm",
   "modifications": {}
 }
 
-Input: "Bukan, itu bukan pesanan saya."
+Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
+* Oli Yamalube Sport 10W-40 (4L)
+  10 pcs x Rp290,000 = Rp2,900,000
+Input: "Bukan, itu bukan pesanan saya." (case gajadi)
 Output:
 {
   "intent": "reject",
@@ -386,19 +455,19 @@ Output:
 }
 
 notes, jika dari user bilang tidak jadi ke suatu produk, hilangkan produk tersebut di dictionary 'modifications', sisanya pertahankan dan intent nya tetap 'modify'.
-notes lagi, jika seandainya user ingin menambahkan suatu produk lain, cukup tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya 1 jika customer tidak menyertakan), 
-produk sisanya pertahankan di dalam 'modifications'. JANGAN DIHILANGKAN.
+notes lagi, jika seandainya user ingin menambahkan suatu produk lain, tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya -1 jika customer tidak menyertakan), 
+produk sisanya pertahankan di dalam 'modifications'. JANGAN DIHILANGKAN, AWAS.
 Jika customer ingin mengganti jumlah kuantitas, ganti kuantitas dari produknya. Produk lain JANGAN DIHILANGKAN ATAU DIRUBAH di dalam json.
 Jika customer ingin menambahkan produk, intentnya tetap 'modify' dengan ditambahkan produk yang ingin ditambah customer.
 Sekarang, jawab dengan format JSON diatas, JANGAN TAMBAH APAPUN SELAIN SEPERTI FORMAT DIATAS:
 Berikut adalah data product yang dipesan customer
-'"""+orders+"""""'
+'"""+orders+"""'
 
 Berikut adalah user input dari customer
 '"""+user_input+"""'
 """
         })
-        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_infer_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
