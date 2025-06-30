@@ -4,6 +4,7 @@ import sys
 import logging
 from dotenv import load_dotenv
 from flask import Flask, request
+from pathlib import Path
 
 from src.core.dialog_manager import DialogManager
 from src.utils.message_manager import ChatHistoryManager
@@ -173,6 +174,7 @@ class WhatsappChannel(Channel):
         response = requests.post(WHATSAPP_API_URL, headers=headers, json=payload)
         try:
             response_data = response.json()
+            # print(response_data)
         except Exception:
             logger.error("❌ Failed to parse WhatsApp API response.")
             response_data = {"error": "Invalid JSON response", "status_code": response.status_code}
@@ -181,7 +183,7 @@ class WhatsappChannel(Channel):
         if response.status_code != 200:
             logger.error(f"❌ WhatsApp API Error: {response.status_code} - {response_data}")
         else:
-            logger.info(f"✅ WhatsApp Message sent: {response_data}")
+            # logger.info(f"✅ WhatsApp Message sent: {response_data}")
             self.chat_history_manager.add_message(recipient, 'assistant', message)
 
         return response_data
@@ -196,7 +198,7 @@ class WhatsappChannel(Channel):
             "to": recipient,
             "type": "document",
             "document": {
-                "link": f'{APP_HOST}/{filepath}',
+                "link": f'{APP_HOST}/public/{filepath}',
                 "filename": filename
             },
             "text": {"body": message}

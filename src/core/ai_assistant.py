@@ -80,6 +80,7 @@ class AIAssistant:
     Kemudian tanyakan apa yang bisa kamu bantu.
     Jangan menambah informasi apapun.
     ingat bahasanya santai saja tapi sopan.
+    Jangan berikan dalam tanda petik.
     """.strip()
 
         memory_lines = []
@@ -155,7 +156,7 @@ class AIAssistant:
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
                 context += "   Harga: Rp" + str(product['harga']) + '\n'
                 context += "   Stok: " + str(product['stok']) + '\n'
-            print(products)
+            print("context: \n", context)
             if products:
                 prompt_cs_rekomendasi = f"""
 Tugasmu adalah memberikan rekomendasi berdasarkan konteks data yang akan saya berikan dibawah.
@@ -447,6 +448,17 @@ Data Order:
 Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
 * Oli Yamalube Sport 10W-40 (4L)
   10 pcs x Rp290,000 = Rp2,900,000
+Input: "tidak" (case konfirmasi)
+Output:
+{
+  "intent": "confirm",
+  "modifications": {}
+}
+
+Data Order:
+Oke Pak Rolyando, ini detail pesanannya ya: (case mau ganti oli, tapi tetap pertahankan yang lama)
+* Oli Yamalube Sport 10W-40 (4L)
+  10 pcs x Rp290,000 = Rp2,900,000
 Input: "Bukan, itu bukan pesanan saya." (case gajadi)
 Output:
 {
@@ -454,6 +466,7 @@ Output:
   "modifications": {}
 }
 
+notes, jika user hanya bilang 'tidak' atau sejenisnya, itu berarti dia udah setuju.
 notes, jika dari user bilang tidak jadi ke suatu produk, hilangkan produk tersebut di dictionary 'modifications', sisanya pertahankan dan intent nya tetap 'modify'.
 notes lagi, jika seandainya user ingin menambahkan suatu produk lain, tambahkan produk yang ingin ditambahkan customer beserta kuantitasnya (qty nya -1 jika customer tidak menyertakan), 
 produk sisanya pertahankan di dalam 'modifications'. JANGAN DIHILANGKAN, AWAS.

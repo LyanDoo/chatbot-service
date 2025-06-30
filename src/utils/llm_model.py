@@ -25,7 +25,7 @@ class LLM():
         self.api_key = os.getenv('OPENROUTER_API_KEY')
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables")
-        if self.model == "meta-llama/llama-4-scout:free":
+        if self.model == "meta-llama/llama-4-scout:free" or self.model == "meta-llama/llama-4-maverick:free":
             self.prompt = self.call_openrouter_with_retry
         else:
             self.client = OpenAI(
