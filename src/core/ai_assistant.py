@@ -336,10 +336,10 @@ misal input prompt customer adalah
 --oli motul
 maka format responnya adalah dalam bentuk json sperti ini:
 {
-    "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : -1,
+    "Oli Motul 300V Factory Line Road Racing 5W-30 (1L)" : 1,
 }
 
-PERHATIKAN, Jika jumlah tidak diketahui atau tidak ditulis di prompt customer, masukan nilai -1. JANGAN PERNAH MENEBAK JIKA CUSTOMER TIDAK MENULIS/MENYEBUTKAN ANGKA SECARA EKSPLISIT TERMASUK MENULIS 1, AWAS. 
+PERHATIKAN, Jika jumlah tidak diketahui atau tidak ditulis di prompt customer, masukan nilai 1. JANGAN PERNAH MENEBAK JIKA CUSTOMER TIDAK MENULIS/MENYEBUTKAN ANGKA SECARA EKSPLISIT TERMASUK MENULIS 1, AWAS. 
 Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
 Produk yang dilist hanya yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
@@ -369,13 +369,15 @@ Berikut adalah prompt customer
 Tugasmu adalah memuat data personal yang diberikan melalui input prompt customer ke dalam bentuk JSON.
 Data-datanya adalah 'name', 'selected_phone_number', 'email'.
 Jika salah satu data di atas tidak disertakan di input prompt maka tidak usah dimasukkan ke dalam JSON.
-Jika input prompt tidak diketahui atau aneh, berikan JSON kosng.
 Jangan tambah informasi apapun, ikuti arahan saya.
+Jangan tambah simbol apapun, termasuk ''' atau kata json
+cukup json karna saya akan parse json itu
 Berikut adalah input promptnya
 '{user_input}'
             """
         })
         llm_infer_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
+        print('llm infer: \n',llm_infer_response)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
