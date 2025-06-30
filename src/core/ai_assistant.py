@@ -137,7 +137,7 @@ class AIAssistant:
             })
 
             # Get AI recommendations
-            llm_response_task = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+            llm_response_task = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
 
             self.complete_prompt_task.append({
                 "role": "assistant",
@@ -219,7 +219,7 @@ Berikut adalah prompt user
 '{user_input}'
 """
         })
-        llm_detect_intent_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_detect_intent_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content":llm_detect_intent_response
@@ -248,7 +248,7 @@ misal: saya mau minta rekomendasi oli motor yamaha
 jangan tambah informasi lain
 berikut dibawah ini adalah prompt dari customer
 """+user_input})
-        llm_detect_object_category_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_detect_object_category_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content":llm_detect_object_category_response
@@ -274,7 +274,7 @@ jangan tambah informasi lain
 berikut promptnya
 '""" + user_input + """'"""
         })
-        llm_detect_object_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_detect_object_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_detect_object_response
@@ -301,7 +301,7 @@ jangan tambah informasi apapun.
 Berikut adalah prompt customer
 """ + user_input
         })
-        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_infer_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -341,14 +341,14 @@ maka format responnya adalah dalam bentuk json sperti ini:
 
 PERHATIKAN, Jika jumlah tidak diketahui atau tidak ditulis di prompt customer, masukan nilai -1. JANGAN PERNAH MENEBAK JIKA CUSTOMER TIDAK MENULIS/MENYEBUTKAN ANGKA SECARA EKSPLISIT TERMASUK MENULIS 1, AWAS. 
 Jika input prompt dari customer tidak jelas atau jauh dari pembahasan, cukup berikan json kosong.
-List hanya produk yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
+Produk yang dilist hanya yang disebutkan oleh customer. Jangan di-list jika tidak disebutkan
 jangan tambah informasi apapun.
 Berikut adalah contextnya
 """+context+"""
 Berikut adalah prompt customer
 """+user_input
         })
-        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_infer_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -375,7 +375,7 @@ Berikut adalah input promptnya
 '{user_input}'
             """
         })
-        llm_infer_response = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_infer_response = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({
             "role": "assistant",
             "content": llm_infer_response
@@ -536,7 +536,7 @@ Berikut adalah user input dari customer
     '{user_input}'
     """
         })
-        llm_field_list = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_field_list = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({"role": "assistant", "content": llm_field_list})
         try:
             return json.loads(llm_field_list)
@@ -555,7 +555,7 @@ Berikut adalah user input dari customer
     '{user_input}'
     """
         })
-        llm_field = self.model.prompt(self.complete_prompt_task, temperature=0.1)
+        llm_field = self.model.prompt([self.complete_prompt_task[-1]], temperature=0.1)
         self.complete_prompt_task.append({"role": "assistant", "content": llm_field})
         return llm_field.strip()
 

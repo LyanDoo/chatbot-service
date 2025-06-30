@@ -102,7 +102,7 @@ class MilvusSearch:
 
             # ✅ Fallback: if no good match (e.g. max score < 50)
             if len(final_results) == 0 or max(r["similarity"] for r in final_results) < 50:
-                logger.info("🔁 Fallback: using exact name match with Milvus query()")
+                logger.info("Fallback: using exact name match with Milvus query()")
                 fallback_hits = self.collection.query(
                     expr=f'nama_barang like "%{preprocessed_query}%"',
                     output_fields=["kode", "nama_barang", "harga", "stok", "kategori"]

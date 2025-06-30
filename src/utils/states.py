@@ -127,7 +127,7 @@ class ProcessOrderFromContextState(State):
 
             result['jumlah_beli'] = qty
             self.dialog_manager.context.cart_items.append(OrderItem(product=result, quantity=qty))
-            self.dialog_manager.channel.send_message(sender, f"👍 {address_name} memilih: {nama} sejumlah {qty} buah")
+            self.dialog_manager.channel.send_message(sender, f"👍 {address_name} memilih: {nama}" + (f" sejumlah {qty} buah" if not qty== -1 else ""))
 
         if invalid_orders:
             msg = f"Mohon maaf {address_name}, ada beberapa produk yang tidak bisa diproses:\n\n"
