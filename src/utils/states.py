@@ -1,6 +1,5 @@
 from decimal import Decimal
 from dotenv import load_dotenv
-from sympy import resultant
 
 from src.utils.api_client import upsert_user, get_user
 from src.utils.utility import get_valid_string
@@ -575,7 +574,7 @@ class OrderModifyState(State):
         tax = subtotal * Decimal('0.1')
         total = subtotal + tax
 
-        summary = f"iIni detail pesanannya ya:\n\n"
+        summary = f"Ini detail pesanannya ya:\n\n"
         summary += "\n".join([
             f"• {i.product['nama_barang']}\n"
             f"  {i.quantity} pcs x Rp{i.line_total // i.quantity:,} = Rp{i.line_total:,}"
@@ -604,8 +603,7 @@ class CompletedOrderState(State):
         address_name = self.dialog_manager.context.user_profile.get('address_name', '')
 
         self.dialog_manager.channel.send_message(
+
             sender,
-            f"Hai {address_name} {first_name}, mau pesan oli lagi? 😊\n\n"
-            "Bisa ketik 'rekomendasi' untuk lihat rekomendasi oli,\n"
-            "atau langsung ketik saja nama produk yang diinginkan ya")
-        self.dialog_manager.set_state(OpeningState(self.dialog_manager))
+            f"Hai {address_name} {first_name}, mau pesan lagi? 😊\n\n")
+        self.dialog_manager.set_state(InitialIntentDetectionState(self.dialog_manager))

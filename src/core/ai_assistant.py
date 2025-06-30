@@ -150,7 +150,13 @@ class AIAssistant:
                     prod_spec = line.split('.')[1].strip()
                     results = search_callback(prod_spec, category, 1)
                     if results:
-                        products.append(results[0])
+                        found = False
+                        for product in products:
+                            if product['nama_barang'] == results[0]['nama_barang']:
+                                found = True
+                                break
+                        if not found:
+                            products.append(results[0])
             context = ""
             for counter, product in enumerate(products):
                 context += str(counter+1) + ". Nama barang: " + str(product['nama_barang']) + '\n'
@@ -159,15 +165,15 @@ class AIAssistant:
             print("context: \n", context)
             if products:
                 prompt_cs_rekomendasi = f"""
-Tugasmu adalah memberikan rekomendasi berdasarkan konteks data yang akan saya berikan dibawah.
+Tugasmu adalah memberikan menampilkan daftar rekomendasi berdasarkan konteks data dari knowledge base yang akan saya berikan dibawah.
 Berikut adalah prompt dari customer
 '{vehicle_info}'
-Berikut adalah konteks data dari knowledge base
-'
+Berikut adalah daftar rekomendasi sebagai konteks data dari knowledge base
+
 {context}
-'
+
 Berikan dalam list urutan angka.
-Harap diperhatikan, urutan response yang kamu berikan HARUS sesuai urutan konteks yang diberikan. TIDAK BOLEH SALAH.
+Berikan sesuai dengan urutan nomor konteks data.
 Untuk data urutan pertama dan kedua, berikan tambahan emoji ✨ di akhir sebelum baris baru sebagai penanda bahwa itu adalah yang paling cocok.
 Harap diperhatikan, stok tidak usah ditampilkan. Tetapi dilihat, jika semua list barang stoknya ada, maka beri tahu bahwa semua barang stoknya ada.
 Jika salah satu stok tidak ada, perjelas bahwa produk tersebut barangnya sedang tidak ada stok.
@@ -228,7 +234,7 @@ Berikut adalah prompt user
 Customer meminta rekomendasi terkait produk kamu.
 Sekarang tugasmu adalah mengenali nama produk yang dicari dan kategori yang ada pada prompt customer.
 kategorinya kamu tebak dri list ini
-"""+kategori_produk_list+"""
+"""+kategori_produk_list+""".
 buat dalam json sererti contoh dibawah:
 {
 "Nama Produk": "nama_produk",
