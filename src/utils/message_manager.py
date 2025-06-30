@@ -2,8 +2,10 @@ import json
 import os
 from threading import Timer
 from datetime import datetime
+from dotenv import load_dotenv
 
-TIMEOUT = 8
+load_dotenv(override=True)
+TIMEOUT = int(os.getenv("BUBBLE_TIMEOUT"))
 
 class MessageSession:
     def __init__(self, sender, handler_func, timestamp=None, cleanup_func=None, timeout=TIMEOUT):
