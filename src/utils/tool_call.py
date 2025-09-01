@@ -9,28 +9,6 @@ class ProductSearchInput(BaseModel):
     k: int = Field(description="Number of results to return", default=5)
     # category: Optional[str] = Field(description="Product category filter", default=None)
 
-class AddToCartInput(BaseModel):
-    product_id: str = Field(description="Product ID to add to cart")
-    product_name: str = Field(description="Name of the product")
-    quantity: int = Field(description="Quantity to add", default=1)
-    unit_price: float = Field(description="Unit price of the product")
-
-class ViewCartInput(BaseModel):
-    pass
-
-class RemoveFromCartInput(BaseModel):
-    product_id: str = Field(description="Product ID to remove from cart")
-
-class CustomerProfileFormat(TypedDict):
-    name: str
-    email: str
-    phone: str
-
-class MakeOrderInput(BaseModel):
-    customer_profile: CustomerProfileFormat = Field(description="Customer Profile Dictionary that contain name, email, and phone")
-
-
-
 # Tool Definitions
 @tool(args_schema=CartItem)
 def add_to_cart_tool(product_id: str, product_name: str, quantity: int, unit_price: float) -> str:
@@ -93,6 +71,20 @@ def create_order_tool() -> str:
     """
     create order and send invoice via email
 
+    Returns:
+        str: Confirmation Message
+    """
+    return "placeholder"
+
+@tool
+def update_item_quantity_tool(product_id: str, new_quantity: int) -> str:
+    """
+    Update the quantity of an item in cart
+    
+    Args:
+            product_id (str): ID of the product to update.
+            new_quantity (int): new quantity to update.
+    
     Returns:
         str: Confirmation Message
     """

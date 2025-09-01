@@ -9,6 +9,7 @@ from src.core.db import VectorDatabase
 from src.core.config import Config
 from src.core.schema import ConversationState, CartItem
 from src.utils.tool_call import ProductSearchInput, add_to_cart_tool, view_cart_tool, remove_from_cart_tool, save_profile_tool, create_order_tool
+from src.utils.tool_call import update_item_quantity_tool
 from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
@@ -45,6 +46,7 @@ class CustomerServiceWorkflow:
         """Create all available tools."""
         tools = [
             add_to_cart_tool,
+            update_item_quantity_tool,
             view_cart_tool,
             remove_from_cart_tool,
             save_profile_tool, 
@@ -102,6 +104,12 @@ class CustomerServiceWorkflow:
                         state["cart_items"], tool_response = CartManager.add_to_cart(
                             state["cart_items"],
                             items=items,
+                        )
+                    elif tool_name == "update_item_quantity_tool":
+                        tool_response = CartManager.update_item_quantity(
+                            state["cart_items"], 
+                            tool_args["product_id"],
+                            tool_args["new_quantity"]
                         )
                     elif tool_name == "view_cart_tool":
                         tool_response = CartManager.view_cart(state["cart_items"])
@@ -173,6 +181,8 @@ class CustomerServiceWorkflow:
 
         if the user is asking about product search, cart management, order creation/checkout and any other that need tools,
         call one or more tools provided to you.
+        You can use more than one tools, for example if customer wants to change the quantity of product in cart,
+        You should use 'remove tools' to remove the old product and 'add product' with new quantity.
 
         here the customer data you have:
         - Name: {state['customer_profile'].get('name', 'N/A')}
@@ -258,13 +268,15 @@ class CustomerServiceWorkflow:
         - AI confirming about cart
         - AI request personal data to customer (name, email, phone number)
         - if all the data completed, AI confirming for the last time to customer
-        - Checkout 
+        - Checkout (DO NOT SAY THE CHECKOUT IS PROCESSING OR COMPLETED UNLESS SYSTEM/TOOL SAY SO. Confirming again to customer if all the data needed is gathered)
         Each order is subject to 10% tax
         
         Now your job is provide a final helpful response based on the conversation context.
         If you are just using saving profile tool, do not tell the customer about it.
         If there are error from tool call, then just request to customer what it needs based on the error message.
+        Do not explicitly say that an error happened.
         Notice, Do not request any data other than required data! (Required data will be tell in tool message)
+        Do not ask anything except it required by the system/tools (Do not initiate something!!)
         """
         
         response = self.llm.invoke([

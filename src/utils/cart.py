@@ -37,6 +37,23 @@ class CartManager:
         return cart_items, confirmation_msg
     
     @staticmethod
+    def update_item_quantity(cart_items: List[CartItem], product_id: str, new_quantity: int) -> tuple[List[CartItem], str]:
+        """Update the quantity of an item in the cart."""
+        if new_quantity <= 0:
+            return CartManager.remove_from_cart(cart_items, product_id)
+        
+        for item in cart_items:
+            if item.product_id == product_id:
+                old_quantity = item.quantity
+                item.quantity = new_quantity
+                confirmation_msg = f"Updated quantity for {item.product_name} from {old_quantity} to {new_quantity}."
+                # logger.info(confirmation_msg)
+                return cart_items, confirmation_msg
+        
+        # logger.info("Product not found in cart.")
+        return cart_items, "Product not found in cart."
+    
+    @staticmethod
     def remove_from_cart(cart_items: List[CartItem], product_id: str) -> tuple[List[CartItem], str]:
         """Remove item from cart and return updated cart and message."""
         confirmation_message = ""

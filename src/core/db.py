@@ -36,6 +36,7 @@ class VectorDatabase:
             logger.info('Milvus DB has been initialized')
         except Exception as e:
             logger.error(f'Milvus DB fail to initialize. Error Message: {e}')
+            raise
 
 
 
