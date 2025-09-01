@@ -13,6 +13,7 @@ eggs/
 lib/
 lib64/
 logs/*
+!logs/.gitkeep
 parts/
 sdist/
 var/
@@ -58,3 +59,6 @@ data/llm_history.json
 
 /test/*
 /tests/*
+
+# data
+data/orders.json

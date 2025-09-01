@@ -1,18 +1,89 @@
-from src.utils.tui_utils import TUIChannel
-from src.utils.whatsapp_utils import WhatsappChannel
-from src.utils.windows_tui_utils import WindowsTUIChannel
+from src.core.ai_assistant import CustomerServiceWorkflow, ConversationState
+from src.core.config import Config, setup_logging
+from src.core.db import VectorDatabase
+from src.core.schema import CustomerProfile
+from src.channels.whatsapp import WhatsappChannel
+from src.data.init_data import init_dummy_data
 import sys
 
-channel = None
-channel_type = sys.argv[1]
-print(f'Using {channel_type} as channel')
+setup_logging()
 
-if channel_type == 'whatsapp':
-    channel = WhatsappChannel()
-if channel_type == 'tui':
-    channel = TUIChannel()
-if channel_type == 'windows_tui':
-    channel = WindowsTUIChannel()
+def run_chatbot():
+    """Run The Chatbot Flow"""
+    config = Config()
+    vector_db = VectorDatabase(config)
+    cart = []
+    customer_data : CustomerProfile = {
+        "name": None,
+        "nickname": None,
+        "email": None,
+        "phone": None
+    } 
+    initial_state : ConversationState = {
+        "messages": [],
+        "user_intent": None,
+        "context": {"last_search_results": []},
+        "cart_items": cart,
+        "user_id": "",
+        "current_step": "start",
+        "last_route_message": None,
+        "customer_profile": customer_data
+    }
+    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state)
+
+    while True:
+        try:
+            user_input = input("User: ")
+            if user_input.lower() in ["quit", "exit", "q"]:
+                print("Goodbye!")
+                break
+            response = chatbot.chat(user_input, user_id="default_user")
+            print(f"Bot: {response}")
+        except Exception as e:
+            print(f"An error occurred: {e}")
+            break
+
+def run_server():
+    """Run The Chatbot Flow"""
+    config = Config()
+    vector_db = VectorDatabase(config)
+    cart = []
+    customer_data : CustomerProfile = {
+        "name": None,
+        "nickname": None,
+        "email": None,
+        "phone": None
+    } 
+    initial_state : ConversationState = {
+        "messages": [],
+        "user_intent": None,
+        "context": {"last_search_results": []},
+        "cart_items": cart,
+        "user_id": "",
+        "current_step": "start",
+        "last_route_message": None,
+        "customer_profile": customer_data
+    }
+    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state)
+    whatsapp_channel = WhatsappChannel(chatbot)
+    chatbot.channel = whatsapp_channel
+
+    whatsapp_channel.run()
 
 if __name__ == "__main__":
-    channel.run()
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "init":
+            print("Initializing dummy data")
+            init_dummy_data()
+        elif sys.argv[1] == "run":
+            if sys.argv[2] == "whatsapp":
+                run_server()
+            elif sys.argv[2] == "tui":
+                run_chatbot()
+            else:
+                print("Error: Channel {} not available".format(sys.argv[2]))
+                raise
+        else:
+            print("Unknown command {}".format(sys.argv[1]))
+    else:
+        run_server()

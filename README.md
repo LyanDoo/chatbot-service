@@ -1,198 +1,89 @@
-# 🔍 Milvus Product Search & AI Assistant
 
-> A powerful semantic search application for oil products powered by Milvus vector database and multilingual sentence transformers.
+# Chatbot Project
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![Milvus](https://img.shields.io/badge/Milvus-2.3.3-orange.svg)](https://milvus.io/)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+This repository contains a Python-based AI chatbot system managed with [uv](https://github.com/astral-sh/uv), a fast Python package and project manager. The project supports multi-channel communication, product/order management, invoice generation, and more.
 
-## ✨ Features
+## Features
+- Multi-channel support (e.g., WhatsApp)
+- AI assistant for natural language conversations
+- Product and order management
+- Invoice generation
+- Rate limiting and credit usage tracking
+- Logging and error tracking
+- Fast dependency management with uv
 
-- 🤖 **Smart Search**: Natural language product search with semantic understanding
-- 🌍 **Multilingual**: Supports queries in multiple languages
-- 📊 **Real-time Results**: Instant search with similarity scores
-- 🎯 **High Accuracy**: Powered by state-of-the-art transformer models
-- 🚀 **Scalable**: Built on Milvus vector database for high performance
+## Project Structure
+```
+├── pyproject.toml
+├── requirements.txt
+├── setup.py
+├── uv.lock
+├── data/
+│   ├── chat_history.json
+│   ├── data_barang_untuk_AI.csv
+│   ├── data_produk.csv
+│   ├── orders.json
+│   └── response_templates.json
+├── logs/
+│   ├── ai_assistant.log
+│   ├── app.log
+│   ├── database.log
+│   ├── error.log
+│   └── main.log
+├── public/
+│   └── invoices/
+├── src/
+│   ├── channels/
+│   ├── core/
+│   ├── data/
+│   └── utils/
+├── tests/
+└── README.md
+```
 
-## 🚀 Quick Start
+## Getting Started
 
 ### Prerequisites
-
-- 🐳 Docker & Docker Compose
-- 🐍 Python 3.8+
-- 📦 pip (Python package manager)
+- Python 3.10+
+- [uv](https://github.com/astral-sh/uv)
 
 ### Installation
+1. Clone the repository:
+   ```zsh
+   git clone <repo-url>
+   cd Chatbot
+   ```
+2. Install uv (if not already installed):
+   ```zsh
+   pip install uv
+   # or
+   curl -Ls https://astral.sh/uv/install.sh | sh
+   ```
+3. Install dependencies with uv:
+   ```zsh
+   uv venv
+   uv sync
+   ```
 
-1. **Clone the repository**
-
-```bash
-git clone https://github.com/MyGIT-Developer/chatbot_ai.git
-cd chatbot_ai
+### Running the Chatbot
+Initialize dummy data:
+```zsh
+uv run -m src.core.main init
+```
+run the application:
+```zsh
+uv run -m src.core.main
 ```
 
-2. **Set up Python environment**
+## Configuration
+- Edit `src/core/config.py` for environment and API settings.
+- Data files are located in the `data/` directory.
 
-```bash
-python -m venv milvus_env
-source milvus_env/bin/activate  # Linux/Mac
-# or
-.\milvus_env\Scripts\activate   # Windows
-```
+## Logging
+- Log files are stored in the `logs/` directory for debugging and monitoring.
 
-3. **Install dependencies**
+## Contributing
+Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
-```bash
-pip install -r requirements.txt
-```
-
-4. **Launch Milvus**
-
-```bash
-mkdir -p milvus && cd milvus
-wget https://github.com/milvus-io/milvus/releases/download/v2.3.3/milvus-standalone-docker-compose.yml -O docker-compose.yml
-docker-compose up -d
-```
-
-## 💻 Usage
-
-1. **Start the application**
-
-```bash
-python -m src.core.flask_server
-```
-
-2. **Search Examples**
-
-```
-> "premium synthetic oil for motorcycles"
-> "oli mesin diesel performa tinggi"
-> "10W-40 engine oil"
-```
-
-## 🏗️ System Architecture
-
-### Core Components
-
-```
-chatbot-AI/
-├── 📦 Core
-│   ├── ai_assistant.py        # AI chatbot logic & NLP processing
-│   ├── milvus_search.py      # Vector search implementation
-│   └── view_collection.py     # Data visualization & display
-│
-├── 📊 Data Management
-│   ├── convert_milvus.py     # Data conversion & indexing
-│   ├── backup_data.py        # Backup utilities
-│   └── update_index.py       # Index maintenance
-│
-├── 📋 Order Processing
-│   ├── invoice_generator.py   # Invoice creation system
-│   └── orders.json           # Order data storage
-│
-├── 🗃️ Data Sources
-│   ├── data_barang_untuk_AI.csv  # Product catalog
-│   ├── data_oli.csv             # Oil products database
-│   └── response_templates.json   # Chat response patterns
-│
-├── 🔧 Configuration
-│   ├── .gitignore            # Git ignore rules
-│   ├── requirements.txt      # Python dependencies
-│   └── setup.py             # Installation script
-│
-└── 📝 Logs & Documentation
-    ├── README.md             # Project documentation
-    ├── milvus_search.log    # Search operation logs
-    └── search.log           # General system logs
-```
-
-### Data Flow
-
-```mermaid
-graph TD
-    A[User Input] --> B[AI Assistant]
-    B --> C[Milvus Search]
-    C --> D[Vector Database]
-    D --> E[Search Results]
-    E --> F[Response Generation]
-    F --> G[User Output]
-
-    H[Product Data] --> I[Data Conversion]
-    I --> D
-```
-
-### Key Components Description
-
-#### 🤖 AI Assistant Module
-
-- Handles natural language processing
-- Manages conversation flow
-- Processes user queries
-- Located in: `ai_assistant.py`
-
-#### 🔍 Search Engine
-
-- Vector similarity search
-- Query processing
-- Results ranking
-- Located in: `milvus_search.py`
-
-#### 📊 Data Management
-
-- Data conversion and indexing
-- Database maintenance
-- Backup operations
-- Located in: `convert_milvus.py`, `backup_data.py`
-
-#### 🧾 Order Processing
-
-- Invoice generation
-- Order management
-- Customer records
-- Located in: `invoice_generator.py`
-
-### Technology Stack
-
-- **Database**: Milvus 2.3.3
-- **AI/ML**: Sentence Transformers
-- **Backend**: Python 3.8+
-- **Container**: Docker & Docker Compose
-- **Data Format**: CSV, JSON
-
-### System Requirements
-
-| Component | Requirement         |
-| --------- | ------------------- |
-| CPU       | 4+ cores            |
-| RAM       | 8GB+                |
-| Storage   | 20GB+               |
-| OS        | Linux/MacOS/Windows |
-| Docker    | 20.10+              |
-| Python    | 3.8+                |
-
-## ⚙️ Configuration
-
-| Parameter         | Value                         | Description            |
-| ----------------- | ----------------------------- | ---------------------- |
-| Milvus Connection | localhost:19530               | Default server address |
-| Collection        | produk_oli                    | Product database name  |
-| Model             | intfloat/multilingual-e5-base | Transformer model      |
-| Results Limit     | 5                             | Maximum search results |
-
-## 🔍 Troubleshooting
-
-- Check `search.log` for detailed error messages
-- Ensure Milvus is running: `docker ps | grep milvus`
-- Verify network connectivity: `curl localhost:19530`
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
----
-
-Made with ❤️ by [GIT]
+## License
+This project is licensed under the MIT License.
