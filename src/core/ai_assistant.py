@@ -229,8 +229,7 @@ class CustomerServiceWorkflow(ChatModel):
         ] + state["messages"]
         # cart_tools = self._create_cart_tools(state)
         # tools = self.tools + cart_tools
-        llm_with_tools = self.llm.bind_tools(self.tools)
-        state['last_route_message'] = self.invoke(messages)
+        state['last_route_message'] = self.invoke(messages, use_tools=True)
         intent = state['last_route_message'].content
         if hasattr(state['last_route_message'], 'tool_calls'):
             intent = "tools"
@@ -397,8 +396,12 @@ class CustomerServiceWorkflow(ChatModel):
             else:
                 self.chat(message=message, user_id=user_id)
 
-    def invoke(self, message):
-        response = self.llm.invoke(message)
+    def invoke(self, message, use_tools= False):
+        if use_tools:
+            llm_with_tools = self.llm.bind_tools(self.tools)
+            response = llm_with_tools.invoke(message)
+        else:
+            response = self.llm.invoke(message)
         self.total_token += response.response_metadata['token_usage']['total_tokens']
         self.total_input_token += response.response_metadata['token_usage']['prompt_tokens']
         self.total_output_token += response.response_metadata['token_usage']['completion_tokens']
