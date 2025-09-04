@@ -73,7 +73,7 @@ LOGGING_CONFIG = {
     },
     'loggers': {
         '': {  # Root logger
-            'handlers': ['console','main_file', 'file_error'],
+            'handlers': ['console', 'file_info', 'file_error'],
             'level': 'INFO',
             'propagate': False
         },
@@ -93,7 +93,7 @@ LOGGING_CONFIG = {
             'propagate': False
         },
         'database': {
-            'handlers': ['database_file', 'file_error'],
+            'handlers': ['file_info', 'file_error'],
             'level': 'INFO',
             'propagate': False
         },
