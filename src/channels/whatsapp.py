@@ -17,11 +17,11 @@ ACCESS_TOKEN = os.getenv("ACCESS_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
 WHATSAPP_BASE_URL = os.getenv("WHATSAPP_BASE_URL")
 WHATSAPP_API_URL = f"{WHATSAPP_BASE_URL}/{PHONE_NUMBER_ID}/messages"
-APP_HOST = os.getenv("APP_HOST")
+PUB_DIR_APP_HOST = os.getenv("PUB_DIR_APP_HOST")
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN")  # Set in .env or hardcoded
 logger = logging.getLogger('whatsapp')
 
-if ((not ACCESS_TOKEN) or (not PHONE_NUMBER_ID) or (not WHATSAPP_BASE_URL) or (not APP_HOST) or (not VERIFY_TOKEN)):
+if ((not ACCESS_TOKEN) or (not PHONE_NUMBER_ID) or (not WHATSAPP_BASE_URL) or (not PUB_DIR_APP_HOST) or (not VERIFY_TOKEN)):
     logger.error("ERROR: Check your env variable")
     raise Exception
 
@@ -220,18 +220,22 @@ class WhatsappChannel(Channel):
             "to": recipient,
             "type": "document",
             "document": {
-                "link": f'{APP_HOST}/public/{filepath}',
+                "link": f'{PUB_DIR_APP_HOST}{filepath}',
                 "filename": filename
             },
-            "text": {"body": message}
+            "text": {"body": filename if message == "" else message}
         }
         try:
-            response = requests.post(WHATSAPP_API_URL, headers=headers, json=payload)
-            # if response.status_code == 400
-            
+            response = requests.post(WHATSAPP_API_URL, headers=headers, json=payload)     
             logger.info("Whatsapp PDF sent to {}".format(recipient))
             logger.info("Response JSON: {}".format(response))
             
+        except requests.exceptions.HTTPError as e:
+            if e.response.status_code == 400:
+                logger.error(f"400 Bad Request Error: {e}")
+                logger.error(f"Response content: {e.response.text}")
+            else:
+                logger.error(f"Other HTTP Error: {e}")
         except Exception as e:
             logger.error("Error sending PDF: {}".format(e))
 
