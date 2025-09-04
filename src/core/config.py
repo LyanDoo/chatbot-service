@@ -15,7 +15,7 @@ class Config:
     USE_CUDA: bool = os.getenv("USE_CUDA", "false").lower() == "true"
     OPENROUTER_API_KEY: SecretStr = SecretStr(os.getenv("OPENROUTER_API_KEY", ""))
     BASE_URL: str = os.getenv("BASE_URL", "https://openrouter.ai/api/v1")
-    MODEL: str = os.getenv("MODEL", "meta-llama/llama-4-scout:free")
+    MODEL: str = os.getenv("MODEL", "openai/gpt-5-nano")
 
 # Create logs directory
 os.makedirs('logs', exist_ok=True)
@@ -103,6 +103,11 @@ LOGGING_CONFIG = {
             'propagate': False
         },
         'message_manager': {
+            'handlers': ['file_info', 'file_error'],
+            'level': 'INFO',
+            'propagate': False
+        },
+        'api_backend': {
             'handlers': ['file_info', 'file_error'],
             'level': 'INFO',
             'propagate': False

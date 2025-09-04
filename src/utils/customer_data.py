@@ -21,6 +21,7 @@ def save_profile(customer_profile, name = None, nickname = None, email = None, p
 
     if phone:
         customer_profile['phone'] = phone
+        customer_profile['selected_phone_number'] = phone
         confirmation_msg += "Phone has been added to database\n"
     else:
         confirmation_msg += "No phone provided. Phone skipped\n"

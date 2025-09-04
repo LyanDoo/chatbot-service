@@ -8,22 +8,25 @@ from dotenv import load_dotenv
 from flask import Flask, request, make_response
 from src.channels.channel import Channel
 from src.core.message_manager import MessageSession
-from src.core.ai_assistant import CustomerServiceWorkflow
+from src.core.schema import ChatModel
 
 load_dotenv(override=True)
 user_state = {}
 
 ACCESS_TOKEN = os.getenv("ACCESS_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
-WHATSAPP_API_URL = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages"
-WHATSAPP_MEDIA_URL = f"https://graph.facebook.com/v19.0/"
+WHATSAPP_BASE_URL = os.getenv("WHATSAPP_BASE_URL")
+WHATSAPP_API_URL = f"{WHATSAPP_BASE_URL}/{PHONE_NUMBER_ID}/messages"
 APP_HOST = os.getenv("APP_HOST")
-VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "Testing1")  # Set in .env or hardcoded
+VERIFY_TOKEN = os.getenv("VERIFY_TOKEN")  # Set in .env or hardcoded
 logger = logging.getLogger('whatsapp')
 
+if ((not ACCESS_TOKEN) or (not PHONE_NUMBER_ID) or (not WHATSAPP_BASE_URL) or (not APP_HOST) or (not VERIFY_TOKEN)):
+    logger.error("ERROR: Check your env variable")
+    raise Exception
 
 class WhatsappChannel(Channel):
-    def __init__(self, ai_assistant: CustomerServiceWorkflow, host='0.0.0.0', port=5000):
+    def __init__(self, ai_assistant: ChatModel, host='0.0.0.0', port=5000):
         self.app = Flask(__name__,
                     static_folder=os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public")))
         self.ai_assistant = ai_assistant
@@ -78,6 +81,7 @@ class WhatsappChannel(Channel):
             self.message_queue.put(data)
 
             return make_response("OK", 200)
+        
         else:
             return make_response("Method not allowed", 405)
             
@@ -131,7 +135,7 @@ class WhatsappChannel(Channel):
                                 headers = {
                                     "Authorization": f"Bearer {ACCESS_TOKEN}"
                                 }
-                                response_media = requests.get(WHATSAPP_MEDIA_URL + "{}/".format(media_id), headers=headers)
+                                response_media = requests.get(WHATSAPP_BASE_URL + "/{}/".format(media_id), headers=headers)
                                 response_data = response_media.json()
                                 media_url = response_data.get('url','')
                                 image_data = requests.get(media_url, headers=headers)
@@ -157,9 +161,9 @@ class WhatsappChannel(Channel):
         """
         # print(f"Memproses pesan dari sesi untuk {sender}: {text}") # Untuk debugging
         if "image" in kwargs:
-            self.ai_assistant.chat(text, sender, image=kwargs['image'])   
+            self.ai_assistant.handle_input(text, sender, image=kwargs['image'])   
         else: 
-            self.ai_assistant.chat(text, sender)
+            self.ai_assistant.handle_input(text, sender)
 
     def _cleanup_session(self, sender):
         """
@@ -230,3 +234,5 @@ class WhatsappChannel(Channel):
             
         except Exception as e:
             logger.error("Error sending PDF: {}".format(e))
+
+

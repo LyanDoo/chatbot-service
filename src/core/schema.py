@@ -5,6 +5,10 @@ from enum import Enum
 from langgraph.graph.message import add_messages
 from langchain_core.messages import BaseMessage
 
+class ChatModel():
+    def handle_input(self, message: str, user_id: str, **kwargs):
+        raise NotImplementedError
+
 class OrderStatus(Enum):
     PENDING = "pending"
     CONFIRMED = "confirmed"
@@ -21,10 +25,19 @@ class CartItem(BaseModel):
     unit_price: float = Field(description="Unit price of the product")
 
 class CustomerProfile(TypedDict):
+    id: Optional[str]
     name: Optional[str]
-    nickname: Optional[str]
+    honorifics: Optional[str]
     email: Optional[str]
     phone: Optional[str]
+    selected_phone_number: Optional[str]
+
+class TenantProfile(TypedDict):
+    name: Optional[str]
+    id: Optional[int]
+    address: Optional[str]
+    phone_number: Optional[str]
+    cs_name: Optional[str]
 
 class ConversationState(TypedDict):
     messages: Annotated[list, add_messages]  # Chat history

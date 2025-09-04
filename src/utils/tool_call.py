@@ -89,3 +89,14 @@ def update_item_quantity_tool(product_id: str, new_quantity: int) -> str:
         str: Confirmation Message
     """
     return "placeholder"
+
+@tool
+def clear_cart_tool() -> str:
+    """
+    Clear item in cart
+
+    Returns:
+        str: Confirmation Message
+    """
+    return "placeholder"
+

@@ -7,12 +7,13 @@ from langchain_openai import ChatOpenAI
 from langchain.tools import StructuredTool, BaseTool
 from src.core.db import VectorDatabase
 from src.core.config import Config
-from src.core.schema import ConversationState, CartItem
+from src.core.schema import ConversationState, CartItem, ChatModel, TenantProfile
 from src.utils.tool_call import ProductSearchInput, add_to_cart_tool, view_cart_tool, remove_from_cart_tool, save_profile_tool, create_order_tool
-from src.utils.tool_call import update_item_quantity_tool
+from src.utils.tool_call import update_item_quantity_tool, clear_cart_tool
 from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
+from src.utils.backend_utils import get_user, upsert_user, create_user_transaction
 from src.channels.channel import Channel
 import logging
 import os
@@ -20,12 +21,13 @@ import os
 logger = logging.getLogger("ai_assistant")
 
 # LangGraph Workflow
-class CustomerServiceWorkflow:
+class CustomerServiceWorkflow(ChatModel):
     """Main workflow using LangGraph."""
     
-    def __init__(self, config: Config, vector_db: VectorDatabase, initial_state: ConversationState, channel: Optional[Channel] = None):
+    def __init__(self, config: Config, vector_db: VectorDatabase, initial_state: ConversationState, initial_tenant_profile: TenantProfile, channel: Optional[Channel] = None):
         self.config = config
         self.vector_db = vector_db
+        self.tenant_profile = initial_tenant_profile
         self.state = initial_state
         self.llm = ChatOpenAI(
             api_key=self.config.OPENROUTER_API_KEY,
@@ -41,6 +43,10 @@ class CustomerServiceWorkflow:
         self.company_name = os.getenv("COMPANY_NAME","")
         self.cs_bot_name = os.getenv("CS_BOT_NAME","Michelle")
         self.channel = channel
+        self.data_init = False
+        self.total_token = 0
+        self.total_input_token = 0
+        self.total_output_token = 0
     
     def _create_tools(self) -> List[BaseTool]:
         """Create all available tools."""
@@ -50,7 +56,8 @@ class CustomerServiceWorkflow:
             view_cart_tool,
             remove_from_cart_tool,
             save_profile_tool, 
-            create_order_tool
+            create_order_tool,
+            clear_cart_tool
         ]
 
         # Product search tool
@@ -94,6 +101,7 @@ class CustomerServiceWorkflow:
                             query=tool_args.get('query', ''),
                             k=tool_args.get('k', 5)
                         )
+
                     elif tool_name == "add_to_cart_tool":
                         items = CartItem(
                             product_id=tool_args['product_id'],
@@ -105,19 +113,26 @@ class CustomerServiceWorkflow:
                             state["cart_items"],
                             items=items,
                         )
+
+                    # NEED EXTRA ATTENTION LATER
                     elif tool_name == "update_item_quantity_tool":
-                        tool_response = CartManager.update_item_quantity(
+                        _, tool_response = CartManager.update_item_quantity(
                             state["cart_items"], 
                             tool_args["product_id"],
                             tool_args["new_quantity"]
                         )
+
                     elif tool_name == "view_cart_tool":
                         tool_response = CartManager.view_cart(state["cart_items"])
+
                     elif tool_name == "remove_from_cart_tool":
                         state["cart_items"], tool_response = CartManager.remove_from_cart(
                             state["cart_items"],
                             product_id=tool_args.get('product_id', '')
                         )
+                    elif tool_name == "clear_cart_tool":
+                        tool_response = CartManager.clear_cart(state['cart_items'])
+
                     elif tool_name == "save_profile_tool":
                         tool_response = save_profile(
                             state["customer_profile"],
@@ -126,9 +141,21 @@ class CustomerServiceWorkflow:
                             email=tool_args.get('email'),
                             phone=tool_args.get('phone')
                         )
+                        profile_data = {}
+                        for field, value in state['customer_profile'].items():
+                            if value:
+                                profile_data[field]  = value
+                        upsert_user(state['user_id'], profile_data)
+                        
                     elif tool_name == "create_order_tool":
                         if self.channel is not None:
                             tool_response = create_order(state, self.channel)
+                            create_user_transaction(
+                                state['user_id'],
+                                self.tenant_profile['id'],
+                                self.total_input_token,
+                                self.total_output_token,
+                            )
                         else:
                             raise
                     else:
@@ -151,7 +178,7 @@ class CustomerServiceWorkflow:
         workflow.add_node("tools", custom_tool_node)
         workflow.add_node("generate_response", self.generate_response_node)
         workflow.add_node("handle_general", self.handle_general_node)
-        
+
         # Add edges
         workflow.set_entry_point("classify_intent")
         
@@ -174,19 +201,19 @@ class CustomerServiceWorkflow:
     def classify_intent_node(self, state: ConversationState) -> ConversationState:
         """Classify user intent."""
         logger.info("Classifying user intent...")     
-        system_prompt = f"""You are router agent that route task based on customer intention.
+        system_prompt = f"""You are router agent from {self.tenant_profile['name']} that route task based on customer intention.
         Your role is respond with the rules that i define below, do not add any other respond.
         If the user is asking about general questions, greetings, complaints, respond with "general".
         If the user is asking about topics outside of your knowledge, respond with "other".
 
-        if the user is asking about product search, cart management, order creation/checkout and any other that need tools,
+        if the user is asking about product, product search, cart management, order creation/checkout and any other that need tools,
         call one or more tools provided to you.
         You can use more than one tools, for example if customer wants to change the quantity of product in cart,
         You should use 'remove tools' to remove the old product and 'add product' with new quantity.
 
         here the customer data you have:
         - Name: {state['customer_profile'].get('name', 'N/A')}
-        - Nickname: {state['customer_profile'].get('nickname', 'N/A')}
+        - Honorifics: {state['customer_profile'].get('', 'N/A')}
         - Email: {state['customer_profile'].get('email', 'N/A')}
         - Phone: {state['customer_profile'].get('phone', 'N/A')}
         If the customer profile is incomplete and the user is providing the information,
@@ -203,7 +230,7 @@ class CustomerServiceWorkflow:
         # cart_tools = self._create_cart_tools(state)
         # tools = self.tools + cart_tools
         llm_with_tools = self.llm.bind_tools(self.tools)
-        state['last_route_message'] = llm_with_tools.invoke(messages)
+        state['last_route_message'] = self.invoke(messages)
         intent = state['last_route_message'].content
         if hasattr(state['last_route_message'], 'tool_calls'):
             intent = "tools"
@@ -234,8 +261,15 @@ class CustomerServiceWorkflow:
     def handle_general_node(self, state: ConversationState) -> ConversationState:
         """Handle general conversation."""
         logger.info("Handling general conversation...")
-        system_prompt = f"""You are a helpful Indonesian customer service assistant. 
-        Your name is {self.cs_bot_name} working at {self.company_name}.
+        system_prompt = f"""You are a helpful Indonesian customer service assistant from '{self.tenant_profile['name']}'.
+        Your name is {self.tenant_profile['cs_name']}.
+
+        here the customer data you have:
+        - Name: {state['customer_profile'].get('name', 'N/A')}
+        - Honorifics: {state['customer_profile'].get('honorifics', 'N/A')}
+        - Email: {state['customer_profile'].get('email', 'N/A')}
+        - Phone: {state['customer_profile'].get('phone', 'N/A')}
+
         Your task is handle question and answer about products, orders, and general inquiries.
         You also handle order if the customer wants to place an order.
         Respond naturally to customer queries, greetings, and general questions.
@@ -245,7 +279,7 @@ class CustomerServiceWorkflow:
             SystemMessage(content=system_prompt)
         ] + state["messages"]
         
-        response = self.llm.invoke(messages)
+        response = self.invoke(messages)
         state["messages"].append(response)
         state["current_step"] = "general_handled"
         
@@ -259,7 +293,15 @@ class CustomerServiceWorkflow:
             return state
         
         # Generate final response based on context
-        system_prompt = """You are a helpful Indonesian customer service assistant.
+        system_prompt = f"""You are a helpful Indonesian customer service assistant from {self.tenant_profile['name']}.
+        Your name is {self.tenant_profile['cs_name']}.
+
+        here the customer data you have:
+        - Name: {state['customer_profile'].get('name', 'N/A')}
+        - Honorifics: {state['customer_profile'].get('honorifics', 'N/A')}
+        - Email: {state['customer_profile'].get('email', 'N/A')}
+        - Phone: {state['customer_profile'].get('phone', 'N/A')}
+
         This is the transaction flow:
         - Customer asking for a prouduct (or need recommendation of some product) 
         - AI provide the requested product and also convince customer to buy the products
@@ -279,7 +321,7 @@ class CustomerServiceWorkflow:
         Do not ask anything except it required by the system/tools (Do not initiate something!!)
         """
         
-        response = self.llm.invoke([
+        response = self.invoke([
             SystemMessage(content=system_prompt)
         ] + state["messages"])
         
@@ -309,17 +351,6 @@ class CustomerServiceWorkflow:
             self.state['messages'] = [human_message]
         else:
             self.state['messages'] = [HumanMessage(content=message)]
-        # Create initial state for new conversations
-        # initial_state : ConversationState = {
-        #     "messages": [HumanMessage(content=message)],
-        #     "user_intent": None,
-        #     "context": {"last_search_results": []},
-        #     "cart_items": cart_items,
-        #     "user_id": user_id,
-        #     "current_step": "start",
-        #     "last_route_message": None,
-        #     "customer_profile": customer_profiles
-        # }
         
         try:
             # Run the workflow
@@ -339,3 +370,36 @@ class CustomerServiceWorkflow:
             logger.error(f"Maaf, terjadi kesalahan: {str(e)}")
             raise
     
+    def _initial_profile_generation(self, user_id):
+        if not self.data_init:
+            self.state['user_id'] = user_id
+            data = get_user(user_id)
+            if not data:
+                upsert_user(user_id, {
+                    'phone_number': user_id
+                })
+            else:
+                self.state['customer_profile'] = data
+            self.data_init = True
+
+    def handle_input(self, message: str, user_id: str = "default", **kwargs):
+        if not self.channel:
+            logger.error("Error: Channel not found")
+            raise
+
+        self._initial_profile_generation(user_id)
+
+        if message == "/quit":
+            self.channel.send_message(user_id, "Bye!")
+        else:
+            if "image" in kwargs:
+                self.chat(message=message, user_id=user_id, image=kwargs['image'])
+            else:
+                self.chat(message=message, user_id=user_id)
+
+    def invoke(self, message):
+        response = self.llm.invoke(message)
+        self.total_token += response.response_metadata['token_usage']['total_tokens']
+        self.total_input_token += response.response_metadata['token_usage']['prompt_tokens']
+        self.total_output_token += response.response_metadata['token_usage']['completion_tokens']
+        return response

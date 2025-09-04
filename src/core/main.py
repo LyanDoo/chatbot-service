@@ -1,12 +1,19 @@
 from src.core.ai_assistant import CustomerServiceWorkflow, ConversationState
 from src.core.config import Config, setup_logging
 from src.core.db import VectorDatabase
-from src.core.schema import CustomerProfile
+from src.core.schema import CustomerProfile, TenantProfile
 from src.channels.whatsapp import WhatsappChannel
 from src.data.init_data import init_dummy_data
+from dotenv import load_dotenv
 import sys
+import os
 
 setup_logging()
+load_dotenv()
+
+COMPANY_NAME = os.getenv('COMPANY_NAME', 'Bengkel Astro')
+CS_BOT_NAME = os.getenv('CS_BOT_NAME','Michelle')
+
 
 def run_chatbot():
     """Run The Chatbot Flow"""
@@ -15,9 +22,11 @@ def run_chatbot():
     cart = []
     customer_data : CustomerProfile = {
         "name": None,
-        "nickname": None,
+        "honorifics": None,
         "email": None,
-        "phone": None
+        "phone": None,
+        "id" : None,
+        "selected_phone_number": None
     } 
     initial_state : ConversationState = {
         "messages": [],
@@ -29,7 +38,15 @@ def run_chatbot():
         "last_route_message": None,
         "customer_profile": customer_data
     }
-    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state)
+    initial_tenant_data : TenantProfile = {
+        'address': None,
+        'id' : 1,
+        'name' : COMPANY_NAME,
+        'cs_name': CS_BOT_NAME,
+        'phone_number': None
+    }
+
+    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state, initial_tenant_data)
 
     while True:
         try:
@@ -50,9 +67,11 @@ def run_server():
     cart = []
     customer_data : CustomerProfile = {
         "name": None,
-        "nickname": None,
         "email": None,
-        "phone": None
+        "phone": None,
+        "honorifics": None,
+        "id": None,
+        "selected_phone_number": None
     } 
     initial_state : ConversationState = {
         "messages": [],
@@ -64,7 +83,14 @@ def run_server():
         "last_route_message": None,
         "customer_profile": customer_data
     }
-    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state)
+    initial_tenant_data : TenantProfile = {
+        'address': None,
+        'id' : 1,
+        'name' : COMPANY_NAME,
+        'cs_name': CS_BOT_NAME,
+        'phone_number': None
+    }
+    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state, initial_tenant_data)
     whatsapp_channel = WhatsappChannel(chatbot)
     chatbot.channel = whatsapp_channel
 

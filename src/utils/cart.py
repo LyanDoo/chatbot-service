@@ -95,6 +95,13 @@ class CartManager:
         cart_summary += f"**Total: Rp {total:,.0f}**"
         return cart_summary
 
+    @staticmethod
+    def clear_cart(cart_items: List[CartItem]) -> str:
+        """Clear item in cart"""
+        cart_items.clear()
+        logger.info("Cart is cleared")
+        return "Cart is cleared"
+
 def generate_po_number():
     """Generate a unique Purchase Order number"""
     date_part = datetime.now().strftime("%Y%m%d")
@@ -196,8 +203,12 @@ def create_order(state: ConversationState, channel: Channel) -> str:
             channel.send_pdf(recipient, filepath, filename, "")
             confirmation_msg += "Order has been made, Invoice will be send via whatsapp and email\n"
             confirmation_msg += f"The Order ID of your product is {order_id}"
+            CartManager.clear_cart(state['cart_items'])
         except Exception as e:
             confirmation_msg += "There's a problem in generating invoice"
             logger.error(confirmation_msg)
-        return confirmation_msg
+        finally:
+            return confirmation_msg
     
+
+
