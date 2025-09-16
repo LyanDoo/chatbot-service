@@ -14,11 +14,13 @@ from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
 from src.utils.backend_utils import get_user, upsert_user, create_user_transaction
+from src.utils.vision_utils import analyze_image
 from src.channels.channel import Channel
 from dotenv import load_dotenv
 import logging
 import os
 import time
+import base64
 
 logger = logging.getLogger("ai_assistant")
 load_dotenv()
@@ -334,33 +336,42 @@ class CustomerServiceWorkflow(ChatModel):
         return state
     
     def chat(self, message: str, user_id: str = "default", **kwargs):
-        """Process a chat message through the workflow."""
-        # Initialize or get existing state
+        """Process a chat message through the workflow, with vision support."""
         config = {"thread_id": user_id}
+
         if "image" in kwargs:
-            human_message = {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": message,
-                    },
-                    {
-                        "type": "image",
-                        "source_type": "base64",
-                        "mime_type": "image/jpeg",
-                        "data": kwargs['image'],
-                    },
-                ],
-            }
-            self.state['messages'] = [human_message]
+            try:
+                # Run CLIP + OCR
+                image_bytes = base64.b64decode(kwargs['image'])
+                vision_result = analyze_image(image_bytes)
+                brand = vision_result.get("brand", "Unknown")
+                texts = vision_result.get("ocr_text", [])
+                text_summary = ", ".join(texts) if texts else "No readable text"
+                img_b64 = vision_result.get("image_base64", "")
+                
+                # Build message content for LLM
+                vision_context = (
+                    f"[Image Analysis]\n"
+                    f"- Detected brand: {brand}\n"
+                    f"- OCR text: {text_summary}\n"
+                    f"User says: {message}"
+                )
+            
+                human_message = HumanMessage(content=vision_context)
+                self.state['messages'] = [human_message]
+            except Exception as e:
+                logger.error(f"Vision analysis failed: {str(e)}")
+                self.state['messages'] = [HumanMessage(content=message)]
         else:
             self.state['messages'] = [HumanMessage(content=message)]
         
         try:
-            # Run the workflow
-            result = self.workflow.invoke(self.state, config=RunnableConfig(configurable=config))
-            
+            # Run the LangGraph workflow
+            result = self.workflow.invoke(
+                self.state,
+                config=RunnableConfig(configurable=config)
+            )
+
             # Return the last AI message
             last_message = result["messages"][-1]
             if self.channel is not None:
@@ -370,7 +381,7 @@ class CustomerServiceWorkflow(ChatModel):
                     self.channel.send_message(last_message, last_message.content)
             else:
                 raise ValueError("Channel cannot be None")
-            
+
         except Exception as e:
             logger.error(f"Maaf, terjadi kesalahan: {str(e)}")
             raise

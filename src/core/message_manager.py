@@ -36,7 +36,7 @@ class MessageSession:
         full_text = "\n".join(self.messages)
         logger.info(f"[Session] Proses pesan dari {self.sender}: \n{full_text}")
         if self.img_message is not None:
-            self.handler_func(full_text, self.sender, image=self.img_message.decode('utf-8'))
+            self.handler_func(full_text, self.sender, image=self.img_message)
         else:
             self.handler_func(full_text, self.sender)
         self.messages.clear()

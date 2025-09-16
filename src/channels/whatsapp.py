@@ -139,8 +139,8 @@ class WhatsappChannel(Channel):
                                 response_data = response_media.json()
                                 media_url = response_data.get('url','')
                                 image_data = requests.get(media_url, headers=headers)
-                                encoded_image = base64.b64encode(image_data.content)
-
+                                #encoded_image = base64.b64encode(image_data.content)
+                                encoded_image = base64.b64encode(image_data.content).decode("utf-8")  # make a string
                                 session.add_img_message(encoded_image)
                                 session.add_message(caption)
 
