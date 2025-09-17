@@ -342,12 +342,13 @@ class CustomerServiceWorkflow(ChatModel):
         if "image" in kwargs:
             try:
                 # Run CLIP + OCR
-                image_bytes = base64.b64decode(kwargs['image'])
+                img_b64 = kwargs['image']
+                image_bytes = base64.b64decode(img_b64)
                 vision_result = analyze_image(image_bytes)
                 brand = vision_result.get("brand", "Unknown")
                 texts = vision_result.get("ocr_text", [])
                 text_summary = ", ".join(texts) if texts else "No readable text"
-                img_b64 = vision_result.get("image_base64", "")
+                
                 
                 # Build message content for LLM
                 vision_context = (
