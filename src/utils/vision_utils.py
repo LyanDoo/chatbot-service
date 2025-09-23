@@ -4,6 +4,9 @@ from PIL import Image
 import easyocr
 import io
 import base64
+import logging
+logger = logging.getLogger("ai_assistant")
+
 
 # Setup device
 device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -35,13 +38,15 @@ with torch.no_grad():
 
 
 def analyze_image(image_bytes: bytes):
+    
     """
     Run CLIP + OCR, return prediction, OCR text, and base64 image.
     """
+    logger.info("Starting image analysis...")
     # Load image
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
     img_pre = preprocess(img).unsqueeze(0).to(device)
-
+    logger.info("Image loaded and preprocessed.")
     # CLIP similarity
     with torch.no_grad():
         image_embedding = clip_model.encode_image(img_pre)
@@ -50,10 +55,12 @@ def analyze_image(image_bytes: bytes):
 
     best_idx = similarity.argmax().item()
     predicted_brand = list(BRANDS.keys())[best_idx]
+    logger.info(f"Predicted brand: {predicted_brand}") 
 
     # OCR text
     ocr_results = ocr_reader.readtext(image_bytes)
     detected_texts = [res[1] for res in ocr_results]
+    logger.info(f"Detected texts: {detected_texts}")
 
     # Base64 encode image
     img_b64 = base64.b64encode(image_bytes).decode("utf-8")

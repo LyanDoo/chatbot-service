@@ -286,6 +286,7 @@ class CustomerServiceWorkflow(ChatModel):
             SystemMessage(content=system_prompt)
         ] + state["messages"]
         
+        
         response = self.invoke(messages)
         state["messages"].append(response)
         state["current_step"] = "general_handled"
@@ -335,6 +336,10 @@ class CustomerServiceWorkflow(ChatModel):
         state["messages"].append(response)
         return state
     
+
+
+    
+    
     def chat(self, message: str, user_id: str = "default", **kwargs):
         """Process a chat message through the workflow, with vision support."""
         config = {"thread_id": user_id}
@@ -372,16 +377,19 @@ class CustomerServiceWorkflow(ChatModel):
                 self.state,
                 config=RunnableConfig(configurable=config)
             )
+            
 
             # Return the last AI message
-            last_message = result["messages"][-1]
+            messages = result.get("messages", [])
+            logger.debug(f"Workflow result: {result}")
+            logger.debug(f"All messages: {messages}")
+            if not messages:
+                logger.error("❌ Workflow returned no messages")
+                return
+            last_message = messages[-1]
             if self.channel is not None:
                 if hasattr(last_message, 'content'):
                     self.channel.send_message(user_id, last_message.content)
-                else:
-                    self.channel.send_message(last_message, last_message.content)
-            else:
-                raise ValueError("Channel cannot be None")
 
         except Exception as e:
             logger.error(f"Maaf, terjadi kesalahan: {str(e)}")
