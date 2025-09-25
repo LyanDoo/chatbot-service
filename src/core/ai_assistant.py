@@ -369,35 +369,52 @@ class CustomerServiceWorkflow(ChatModel):
                 img_b64 = kwargs['image']
                 image_bytes = base64.b64decode(img_b64)
                 vision_result = analyze_image(image_bytes)
-                brand = vision_result.get("brand", "Unknown")
-                clean_text = vision_result.get("clean_text", "")
-                # Build query for DB search
-                search_query = clean_text.strip() or brand
-                best_product = fuzzy_match_products(search_query, self.products, brand=brand, score_cutoff=70)
-                
-                if not best_product:
-                # No match in DB → reply directly
-                 vision_context = (
-                    f"[Image Analysis]\n"
-                    f"- Detected brand: {brand}\n"
-                    f"- OCR text: {clean_text}\n"
-                    f"- No product match found.\n"
-                    f"User says: {message}"
-                )
-                else:
+                # --- Fallback if OCR/CLIP not confident ---
+                if vision_result.get("fallback", False):
                     vision_context = (
-                    f"[Image Analysis]\n"
-                    f"- Detected brand: {brand}\n"
-                    f"- OCR text: {clean_text}\n"
-                    f"- Fuzzy best match: {best_product['nama_barang']} "
-                    f"(ID: {best_product['id']}, Harga: Rp {best_product['harga']}, "
-                    f"Stok: {best_product['stok']} {best_product['unit']}, "
-                    f"Similarity: {best_product['match_score']}%)\n"
-                    f"User says: {message}"
-                )
+                        f"[Image Analysis - Low Confidence]\n"
+                        f"- OCR raw tokens: {vision_result.get('ocr_text', [])}\n"
+                        f"- No reliable brand/spec detected.\n"
+                        f"User says: {message}\n"
+                        f"(Image attached)"
+                    )
+                    human_message = HumanMessage(content=vision_context)
+                    self.state['messages'] = [human_message]
+                else:
+                    # Normal path with fuzzy search
+                    brand = vision_result.get("brand", "Unknown")
+                    clean_text = vision_result.get("clean_text", "")
+                    search_query = clean_text.strip() or brand
+
+                    best_product = fuzzy_match_products(
+                        search_query,
+                        self.products,
+                        brand=brand,
+                        score_cutoff=70
+                    )
+
+                    if not best_product:
+                        vision_context = (
+                            f"[Image Analysis]\n"
+                            f"- Detected brand: {brand}\n"
+                            f"- OCR text: {clean_text}\n"
+                            f"- No product match found in database.\n"
+                            f"User says: {message}"
+                        )
+                    else:
+                        vision_context = (
+                            f"[Image Analysis]\n"
+                            f"- Detected brand: {brand}\n"
+                            f"- OCR text: {clean_text}\n"
+                            f"- Fuzzy best match: {best_product['nama_barang']} "
+                            f"(ID: {best_product['id']}, Harga: Rp {best_product['harga']}, "
+                            f"Stok: {best_product['stok']} {best_product['unit']}, "
+                            f"Similarity: {best_product['match_score']}%)\n"
+                            f"User says: {message}"
+                        )
             
-                human_message = HumanMessage(content=vision_context)
-                self.state['messages'] = [human_message]
+                    human_message = HumanMessage(content=vision_context)
+                    self.state['messages'] = [human_message]
             except Exception as e:
                 logger.error(f"Vision analysis failed: {str(e)}")
                 self.state['messages'] = [HumanMessage(content=message)]
