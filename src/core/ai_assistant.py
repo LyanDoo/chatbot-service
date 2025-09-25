@@ -14,9 +14,10 @@ from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
 from src.utils.backend_utils import get_user, upsert_user, create_user_transaction
-from src.utils.vision_utils import analyze_image
+from src.utils.vision_utils import analyze_image, fuzzy_match_products 
 from src.channels.channel import Channel
 from dotenv import load_dotenv
+import pandas as pd
 import logging
 import os
 import time
@@ -25,6 +26,8 @@ import base64
 logger = logging.getLogger("ai_assistant")
 load_dotenv()
 CHAT_TIMEOUT = int(os.getenv('CHAT_TIMEOUT','60'))
+
+
 
 # LangGraph Workflow
 class CustomerServiceWorkflow(ChatModel):
@@ -55,6 +58,22 @@ class CustomerServiceWorkflow(ChatModel):
         self.total_output_token = 0
         self.total_cost = 0
         self.last_activity_timestamp = None
+
+        try:
+            df = pd.read_csv("data/data_produk.csv")
+            df = df.rename(columns={
+            "Kode": "id",
+            "Nama Barang": "nama_barang",
+            "Stok": "stok",
+            "Harga": "harga",
+            "Satuan": "unit",
+            "Kategori": "kategori"
+            })
+            self.products = df.to_dict(orient="records")
+            logger.info(f"Loaded {len(self.products)} products from CSV")
+        except Exception as e:
+            logger.error(f"Failed to load products: {e}")
+            self.products = []
     
     def _create_tools(self) -> List[BaseTool]:
         """Create all available tools."""
@@ -351,15 +370,29 @@ class CustomerServiceWorkflow(ChatModel):
                 image_bytes = base64.b64decode(img_b64)
                 vision_result = analyze_image(image_bytes)
                 brand = vision_result.get("brand", "Unknown")
-                texts = vision_result.get("ocr_text", [])
-                text_summary = ", ".join(texts) if texts else "No readable text"
+                clean_text = vision_result.get("clean_text", "")
+                # Build query for DB search
+                search_query = clean_text.strip() or brand
+                best_product = fuzzy_match_products(search_query, self.products, brand=brand, score_cutoff=70)
                 
-                
-                # Build message content for LLM
-                vision_context = (
+                if not best_product:
+                # No match in DB → reply directly
+                 vision_context = (
                     f"[Image Analysis]\n"
                     f"- Detected brand: {brand}\n"
-                    f"- OCR text: {text_summary}\n"
+                    f"- OCR text: {clean_text}\n"
+                    f"- No product match found.\n"
+                    f"User says: {message}"
+                )
+                else:
+                    vision_context = (
+                    f"[Image Analysis]\n"
+                    f"- Detected brand: {brand}\n"
+                    f"- OCR text: {clean_text}\n"
+                    f"- Fuzzy best match: {best_product['nama_barang']} "
+                    f"(ID: {best_product['id']}, Harga: Rp {best_product['harga']}, "
+                    f"Stok: {best_product['stok']} {best_product['unit']}, "
+                    f"Similarity: {best_product['match_score']}%)\n"
                     f"User says: {message}"
                 )
             
@@ -462,4 +495,3 @@ class CustomerServiceWorkflow(ChatModel):
         self.state['current_step'] = ''
         self.state['last_route_message'] = None
         CartManager.clear_cart(self.state['cart_items'])
-        
