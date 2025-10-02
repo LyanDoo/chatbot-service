@@ -7,8 +7,9 @@ import re
 import base64
 import logging
 import pandas as pd
-logger = logging.getLogger("ai_assistant")
 from rapidfuzz import fuzz, process
+
+logger = logging.getLogger("ai_assistant")
 
 # Setup device
 device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -19,6 +20,19 @@ clip_model, preprocess = clip.load("ViT-B/32", device=device)
 # Load EasyOCR
 ocr_reader = easyocr.Reader(['en'])
 produk_df = pd.read_csv("data/data_produk.csv")
+
+# ---------------------------
+# Whitelisted oil brands
+# ---------------------------
+OIL_BRANDS = {
+    "shell", "motul", "federal oil", "yamalube", "ahm", "sgo", "pertamina",
+    "castrol", "top 1", "repsol", "helix", "liqui moly", "eni", "agip",
+    "petronas", "maxima", "ipone", "bel-ray", "gulf western oil", "wr",
+    "mpx", "hpx", "prestone", "fuchs silkolene", "zic", "pakelo", "evalube",
+    "idemitsu", "eneos", "total", "mobil", "tdr", "putoline", "enduro",
+    "stp", "suzuki ecstar", "kawasaki genuine oil"
+}
+OIL_BRANDS = {b.lower() for b in OIL_BRANDS}  # normalize
 
 def build_clip_labels(df):
     """
@@ -67,44 +81,42 @@ with torch.no_grad():
     label_embeddings = clip_model.encode_text(text_tokens)
     label_embeddings /= label_embeddings.norm(dim=-1, keepdim=True)
 
-def fuzzy_match_products(query: str, products: list[dict], brand: str = "", score_cutoff: int = 80):
+# ---------------------------
+# Brand detection with OCR + CLIP hint
+# ---------------------------
+def detect_brand_from_ocr(ocr_tokens, clip_hint=None):
     """
-    Fuzzy match against product database by nama_barang.
+    Detect brand from OCR tokens by fuzzy matching against whitelist.
+    - Ignores pure numbers / junk tokens
+    - If CLIP hint conflicts with OCR, use CLIP if OCR is weak
     """
-    if not query or not products:
-        logger.warning("⚠️ Fuzzy search skipped: empty query or no products loaded.")
-        return None
+    best_brand, best_score = None, 0
+    for token in ocr_tokens:
+        t = token.strip().lower()
+        if not t or len(t) < 2:
+            continue
+        # ignore pure numbers, short junk codes
+        if re.fullmatch(r"\d+", t) or t in {"4t", "mb", "at", "hc-ec"}:
+            continue
+        res = process.extractOne(t, list(OIL_BRANDS), scorer=fuzz.WRatio)
+        if res and res[1] > best_score:
+            best_brand, best_score = res[0], res[1]
 
-    filtered_products = products
-    if brand:
-        filtered_products = [p for p in products if brand.lower() in p["nama_barang"].lower()]
-        logger.info(f"🔎 Filtering products by brand '{brand}': {len(filtered_products)} candidates found")
-        if not filtered_products:
-            filtered_products = products
+    # CLIP brand hint check
+    if clip_hint:
+        for brand in OIL_BRANDS:
+            if brand in clip_hint.lower():
+                if not best_brand or best_score < 80:
+                    return brand, 95.0
+                if brand == best_brand:
+                    return best_brand, best_score + 10
 
-    product_names = [p["nama_barang"] for p in filtered_products]
+    return best_brand, best_score
 
-    result = process.extractOne(
-        query,
-        product_names,
-        scorer=fuzz.WRatio,
-        score_cutoff=score_cutoff
-    )
-
-    if not result:
-        logger.warning(f"⚠️ No fuzzy match found for query '{query}' (cutoff={score_cutoff})")
-        return None
-
-    best_match, score, idx = result
-    best_product = filtered_products[idx].copy()
-    best_product["match_score"] = score
-    logger.info(f"✅ Fuzzy match: '{best_match}' (score={score})")
-    return best_product
-
+# ---------------------------
+# OCR cleaning
+# ---------------------------
 def clean_ocr_text(tokens: list[str], brand: str = "") -> str:
-    """
-    Clean OCR tokens into a usable product query string.
-    """
     cleaned = []
     seen = set()
 
@@ -112,7 +124,6 @@ def clean_ocr_text(tokens: list[str], brand: str = "") -> str:
         if not t or len(t) < 2:
             continue
         t = t.strip()
-
         t = re.sub(r"1O|IO|lO|iO", "10", t, flags=re.IGNORECASE)
         t = re.sub(r"(\d+)[\s\-]?(W)[\s\-]?(\d+)", r"\1W-\3", t, flags=re.IGNORECASE)
 
@@ -126,54 +137,96 @@ def clean_ocr_text(tokens: list[str], brand: str = "") -> str:
 
     return " ".join(cleaned)
 
+# ---------------------------
+# Main analysis
+# ---------------------------
 def analyze_image(image_bytes: bytes):
     """
-    Run CLIP (brand/type) + OCR (specs).
-    Returns dict with fused info.
+    Run OCR to detect brand, confirm with CLIP.
     """
     logger.info("Starting image analysis...")
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img_pre = preprocess(img).unsqueeze(0).to(device)
 
-    # ---- Step 1: CLIP full product match ----
-    with torch.no_grad():
-        image_embedding = clip_model.encode_image(img_pre)
-        image_embedding /= image_embedding.norm(dim=-1, keepdim=True)
-        similarity = (100.0 * image_embedding @ label_embeddings.T).softmax(dim=-1)
-
-    best_idx = similarity.argmax().item()
-    clip_conf = similarity[0, best_idx].item()
-    kode = list(CLIP_LABELS.keys())[best_idx]
-    clip_desc = CLIP_LABELS[kode]
-    logger.info(f"CLIP best match: {clip_desc} (conf={clip_conf:.2f})")
-
-    # ---- Step 2: OCR specs ----
+    # OCR
     ocr_results = ocr_reader.readtext(image_bytes)
     detected_texts = [res[1] for res in ocr_results]
     logger.info(f"OCR tokens: {detected_texts}")
 
-    specs = clean_ocr_text(detected_texts, clip_desc)
+    # CLIP quick brand hint
+    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    img_pre = preprocess(img).unsqueeze(0).to(device)
+    with torch.no_grad():
+        image_embedding = clip_model.encode_image(img_pre)
+        image_embedding /= image_embedding.norm(dim=-1, keepdim=True)
+        similarity = (100.0 * image_embedding @ label_embeddings.T).softmax(dim=-1)
+    best_idx = similarity.argmax().item()
+    clip_desc = list(CLIP_LABELS.values())[best_idx]
+    clip_conf = similarity[0, best_idx].item()
 
-    # ---- Step 3: Fusion ----
-    fused_query = f"{clip_desc} {specs}".strip()
-    logger.info(f"Fused query: {fused_query}")
+    # OCR brand detection (with CLIP hint)
+    brand_name, brand_score = detect_brand_from_ocr(detected_texts, clip_hint=clip_desc)
+    logger.info(f"OCR detected brand: {brand_name} (score={brand_score})")
+    logger.info(f"CLIP confirmation: {clip_desc} (conf={clip_conf:.2f})")
 
-    # ---- Step 4: Fallback ----
-    if clip_conf < 0.3 and len(specs.split()) < 2:
-        logger.warning("⚠️ Low confidence, fallback to LLM only")
-        return {
-            "brand": None,
-            "ocr_text": detected_texts,
-            "clean_text": "",
-            "image_base64": base64.b64encode(image_bytes).decode("utf-8"),
-            "fallback": True
-        }
+    # Fusion
+    specs = clean_ocr_text(detected_texts, brand_name or "")
+    fused_query = f"{(brand_name or '')} {specs}".strip()
 
     return {
-        "brand": clip_desc,
+        "brand": brand_name,
+        "brand_score": int(brand_score),
         "ocr_text": detected_texts,
         "clean_text": fused_query,
-        "image_base64": base64.b64encode(image_bytes).decode("utf-8"),
+        "clip_desc": clip_desc,
         "confidence": float(clip_conf),
-        "fallback": False
+        "image_base64": base64.b64encode(image_bytes).decode("utf-8"),
+        "fallback": False if brand_name or clip_conf > 0.3 else True
     }
+
+from rapidfuzz import fuzz, process
+def fuzzy_match_products(query: str, products: list[dict], brand: str = "", score_cutoff: int = 30):
+    """
+    Fuzzy match against product database by nama_barang.
+    Logs all candidates with scores.
+    """
+    if not query or not products:
+        logger.warning("⚠️ Fuzzy search skipped: empty query or no products loaded.")
+        return None
+
+    # Filter by brand if available
+    filtered_products = products
+    if brand:
+        filtered_products = [p for p in products if brand.lower() in p["nama_barang"].lower()]
+        logger.info(f"[FUZZY] Filtering products by brand '{brand}': {len(filtered_products)} candidates found")
+        if not filtered_products:
+            filtered_products = products
+
+    product_names = [p["nama_barang"] for p in filtered_products]
+
+    # Get top 5 matches (not just the best)
+    results = process.extract(
+        query,
+        product_names,
+        scorer=fuzz.WRatio,
+        limit=5
+    )
+
+    if not results:
+        logger.warning(f"[FUZZY] No match found for query '{query}' (cutoff={score_cutoff})")
+        return None
+
+    # Log all candidates
+    logger.info(f"[FUZZY] Query='{query}' → Top matches:")
+    for match, score, idx in results:
+        logger.info(f"   - {match} (score={score})")
+
+    # Pick best match
+    best_match, score, idx = results[0]
+    if score < score_cutoff:
+        logger.warning(f"[FUZZY] Best score {score} < cutoff {score_cutoff}, returning None")
+        return None
+
+    best_product = filtered_products[idx].copy()
+    best_product["match_score"] = score
+    logger.info(f"[FUZZY] ✅ Best match: '{best_match}' (score={score}) → ProductID={best_product.get('id')}")
+
+    return best_product

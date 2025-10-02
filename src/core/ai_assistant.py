@@ -89,7 +89,12 @@ class CustomerServiceWorkflow(ChatModel):
 
         # Product search tool
         def search_wrapper(query: str, k: int = 5) -> str:
-            return search_products(self.vector_db, query, k)
+            if not query or not query.strip():
+                return {"result": [], "error": "Query cannot be empty."}
+            results = search_products(self.vector_db, query, k)
+            if not results:
+                return {"result": [], "notice": "No products found."}
+            return {"result": results}
         
         search_tool = StructuredTool.from_function(
             func=search_wrapper,
@@ -123,11 +128,16 @@ class CustomerServiceWorkflow(ChatModel):
 
                     # Route to the correct tool
                     if tool_name == "search_products":
-                        tool_response = search_products(
-                            self.vector_db,
-                            query=tool_args.get('query', ''),
-                            k=tool_args.get('k', 5)
-                        )
+                        query_val = tool_args.get('query', '')
+                        if not query_val or not query_val.strip():
+                            tool_response = {"result": [], "error": "Query cannot be empty."}
+                        else:
+                            result = search_products(self.vector_db, query_val, tool_args.get('k', 5))
+                            if not result:
+                                tool_response = {"result": [], "notice": "No products found."}
+                            else:
+                                tool_response = {"result": result}
+                    
 
                     elif tool_name == "add_to_cart_tool":
                         items = CartItem(
@@ -194,6 +204,8 @@ class CustomerServiceWorkflow(ChatModel):
                     )
 
                     state["messages"].append(tool_message)
+                    logger.info(f"[TOOL] Executing tool={tool_name} args={tool_args}")
+
                 except Exception as e:
                     error_message = f"Error invoking tool {tool_name}: {str(e)}"
                     logging.error(error_message)
@@ -258,8 +270,10 @@ class CustomerServiceWorkflow(ChatModel):
         # tools = self.tools + cart_tools
         state['last_route_message'] = self.invoke(messages, use_tools=True)
         intent = state['last_route_message'].content
+        logger.info(f"[LLM] Last route message content: {state['last_route_message'].content}")
         if hasattr(state['last_route_message'], 'tool_calls'):
             intent = "tools"
+            logger.info(f"[LLM] Tool calls decided: {state['last_route_message'].tool_calls}")
             state['messages'].append(state['last_route_message'])
         
         # Ensure intent is a string or None
@@ -330,9 +344,11 @@ class CustomerServiceWorkflow(ChatModel):
         - Phone: {state['customer_profile'].get('phone', 'N/A')}
 
         This is the transaction flow:
-        - Customer asking for a prouduct (or need recommendation of some product) 
-        - AI provide the requested product and also convince customer to buy the products
-        - Customer want to buy product
+        
+        - Customer asks for a product (or needs a recommendation).
+        - AI provides the requested product and asks customer to confirm if it is correct.
+        - If the customer confirms, AI asks if they want to add it to cart.
+        - Only after the customer explicitly confirms, AI calls add_to_cart_tool.
         - AI add product to cart
         - AI confirming about cart
         - AI request personal data to customer (name, email, phone number)
@@ -390,7 +406,7 @@ class CustomerServiceWorkflow(ChatModel):
                         search_query,
                         self.products,
                         brand=brand,
-                        score_cutoff=70
+                        score_cutoff=40
                     )
 
                     if not best_product:
