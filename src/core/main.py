@@ -140,13 +140,16 @@ if __name__ == "__main__":
             print("Initializing dummy data")
             init_dummy_data()
         elif sys.argv[1] == "run":
-            if sys.argv[2] == "whatsapp":
+            if len(sys.argv) <= 2:
                 run_server()
-            elif sys.argv[2] == "tui":
-                run_windows_tui()
             else:
-                print("Error: Channel {} not available".format(sys.argv[2]))
-                raise
+                if sys.argv[2] == "whatsapp":
+                    run_server()
+                elif sys.argv[2] == "tui":
+                    run_windows_tui()
+                else:
+                    print("Error: Channel {} not available".format(sys.argv[2]))
+                    raise
         else:
             print("Unknown command {}".format(sys.argv[1]))
     else:
