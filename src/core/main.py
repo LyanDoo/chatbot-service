@@ -3,6 +3,7 @@ from src.core.config import Config, setup_logging
 from src.core.db import VectorDatabase
 from src.core.schema import CustomerProfile, TenantProfile
 from src.channels.whatsapp import WhatsappChannel
+from src.channels.windows_tui import WindowsTUIChannel
 from src.data.init_data import init_dummy_data
 from dotenv import load_dotenv
 import sys
@@ -96,6 +97,43 @@ def run_server():
 
     whatsapp_channel.run()
 
+def run_windows_tui():
+    """Run The Chatbot Flow"""
+    config = Config()
+    vector_db = VectorDatabase(config)
+    cart = []
+    customer_data : CustomerProfile = {
+        "name": None,
+        "email": None,
+        "phone": None,
+        "honorifics": None,
+        "id": None,
+        "selected_phone_number": None
+    } 
+    initial_state : ConversationState = {
+        "messages": [],
+        "user_intent": None,
+        "context": {"last_search_results": []},
+        "cart_items": cart,
+        "user_id": "",
+        "current_step": "start",
+        "last_route_message": None,
+        "customer_profile": customer_data
+    }
+    initial_tenant_data : TenantProfile = {
+        'address': None,
+        'id' : 1,
+        'name' : COMPANY_NAME,
+        'cs_name': CS_BOT_NAME,
+        'phone_number': None
+    }
+    chatbot = CustomerServiceWorkflow(config, vector_db, initial_state, initial_tenant_data)
+    tui_channel = WindowsTUIChannel(chatbot)
+
+    chatbot.channel = tui_channel
+
+    tui_channel.run()
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         if sys.argv[1] == "init":
@@ -105,7 +143,7 @@ if __name__ == "__main__":
             if sys.argv[2] == "whatsapp":
                 run_server()
             elif sys.argv[2] == "tui":
-                run_chatbot()
+                run_windows_tui()
             else:
                 print("Error: Channel {} not available".format(sys.argv[2]))
                 raise

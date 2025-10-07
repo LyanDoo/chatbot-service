@@ -6,11 +6,13 @@ import logging.config
 import os
 
 load_dotenv()
+MILVUS_HOST = os.getenv("MILVUS_HOST","localhost")
+MILVUS_PORT = os.getenv("MILVUS_PORT", "19530")
 
 @dataclass
 class Config:
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "")
-    MILVUS_URI: str = "http://localhost:19530"
+    MILVUS_URI: str = f"http://{MILVUS_HOST}:{MILVUS_PORT}"
     MILVUS_COLLECTION_NAME: str = os.getenv('MILVUS_COLLECTION_NAME', 'produk')
     USE_CUDA: bool = os.getenv("USE_CUDA", "false").lower() == "true"
     OPENROUTER_API_KEY: SecretStr = SecretStr(os.getenv("OPENROUTER_API_KEY", ""))
