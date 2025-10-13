@@ -15,7 +15,7 @@ user_state = {}
 
 ACCESS_TOKEN = os.getenv("ACCESS_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID")
-WHATSAPP_BASE_URL = os.getenv("WHATSAPP_BASE_URL")
+WHATSAPP_BASE_URL = os.getenv("WHATSAPP_BASE_URL", "")
 WHATSAPP_API_URL = f"{WHATSAPP_BASE_URL}/{PHONE_NUMBER_ID}/messages"
 PUB_DIR_APP_HOST = os.getenv("PUB_DIR_APP_HOST")
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN")  # Set in .env or hardcoded

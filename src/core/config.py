@@ -40,6 +40,12 @@ LOGGING_CONFIG = {
             'formatter': 'standard',
             'stream': 'ext://sys.stdout'
         },
+        'console_error': {
+            'level': 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+            'stream': 'ext://sys.stderr'
+        },
         'file_info': {
             'level': 'INFO',
             'class': 'logging.handlers.RotatingFileHandler',
@@ -75,42 +81,47 @@ LOGGING_CONFIG = {
     },
     'loggers': {
         '': {  # Root logger
-            'handlers': ['console', 'file_info', 'file_error'],
+            'handlers': ['console', 'file_info', 'file_error', 'console_error'],
+            'level': 'INFO',
+            'propagate': False
+        },
+        'main': {
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'ai_assistant': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'cart': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'invoice_generator': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'database': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'whatsapp': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'message_manager': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
         'api_backend': {
-            'handlers': ['file_info', 'file_error'],
+            'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         }
