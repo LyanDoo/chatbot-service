@@ -1,15 +1,19 @@
 from src.core.db import VectorDatabase
+import logging
+
+logger = logging.getLogger('database')
 
 def search_products(vector_db: VectorDatabase, query: str, k: int = 5) -> str:
     """Search for products in the vector database."""
     try:
-
+        logger.info("Searching product in database")
         results = vector_db.vector_db.similarity_search(
             query, 
             k=k,
         )
         
         if not results:
+            logger.info("Product not found")
             return "Tidak ada produk yang ditemukan untuk pencarian Anda."
         
         # Store search results in context for later use
@@ -44,4 +48,5 @@ def search_products(vector_db: VectorDatabase, query: str, k: int = 5) -> str:
         return f"Hasil pencarian untuk '{query}':\n\n" + "\n".join(formatted_results)
         
     except Exception as e:
+        logger.error("Error while searching product")
         return f"Terjadi kesalahan saat mencari produk: {str(e)}"

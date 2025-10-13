@@ -1,4 +1,4 @@
-from typing import Annotated, Optional, Dict, List, Any
+from typing import Annotated, Optional, List
 from typing_extensions import TypedDict
 from pydantic import Field, BaseModel
 from enum import Enum
@@ -42,7 +42,6 @@ class TenantProfile(TypedDict):
 class ConversationState(TypedDict):
     messages: Annotated[list, add_messages]  # Chat history
     user_intent: Optional[str]  # Current user intent
-    context: Dict[str, Any]  # Conversation context
     cart_items: List[CartItem]  # User's cart
     user_id: Optional[str]  # User identifier
     current_step: str  # Current workflow step

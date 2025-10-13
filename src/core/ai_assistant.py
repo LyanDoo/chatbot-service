@@ -15,10 +15,14 @@ from src.utils.customer_data import save_profile
 from src.utils.product import search_products
 from src.utils.backend_utils import get_user, upsert_user, create_user_transaction
 from src.channels.channel import Channel
+from dotenv import load_dotenv
 import logging
 import os
+import time
 
 logger = logging.getLogger("ai_assistant")
+load_dotenv()
+CHAT_TIMEOUT = int(os.getenv('CHAT_TIMEOUT','60'))
 
 # LangGraph Workflow
 class CustomerServiceWorkflow(ChatModel):
@@ -47,6 +51,8 @@ class CustomerServiceWorkflow(ChatModel):
         self.total_token = 0
         self.total_input_token = 0
         self.total_output_token = 0
+        self.total_cost = 0
+        self.last_activity_timestamp = None
     
     def _create_tools(self) -> List[BaseTool]:
         """Create all available tools."""
@@ -386,6 +392,13 @@ class CustomerServiceWorkflow(ChatModel):
             logger.error("Error: Channel not found")
             raise
 
+        current_time = time.time()
+        if self.last_activity_timestamp is None:
+            self.last_activity_timestamp = current_time
+        if current_time - self.last_activity_timestamp > CHAT_TIMEOUT*60.:
+            self.last_activity_timestamp = current_time
+            self.reset_session()
+        self.last_activity_timestamp = current_time
         self._initial_profile_generation(user_id)
 
         if message == "/quit":
@@ -405,4 +418,28 @@ class CustomerServiceWorkflow(ChatModel):
         self.total_token += response.response_metadata['token_usage']['total_tokens']
         self.total_input_token += response.response_metadata['token_usage']['prompt_tokens']
         self.total_output_token += response.response_metadata['token_usage']['completion_tokens']
+        # self.total_cost += response.response_metadata['token_usage']['cost']  
         return response
+    
+    def reset_session(self):
+        logger.info("Resetting session")
+        token_input = self.total_input_token
+        token_output = self.total_output_token
+        cost = self.total_cost
+        logger.info(f"Sesi dengan nomor: {self.state['user_id']}")
+        logger.info(f"Token input: {token_input}")
+        logger.info(f"Token output: {token_output}")
+        logger.info(f"Cost: {cost}")
+        create_user_transaction(
+            self.state['user_id'], 
+            self.tenant_profile['id'], 
+            token_input, 
+            token_output, 
+            # self.context.purchased_items_invoice_path
+        )
+        self.state['messages'] = []
+        self.state['user_intent'] = ''
+        self.state['current_step'] = ''
+        self.state['last_route_message'] = None
+        CartManager.clear_cart(self.state['cart_items'])
+        

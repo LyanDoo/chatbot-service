@@ -15,7 +15,6 @@ load_dotenv()
 COMPANY_NAME = os.getenv('COMPANY_NAME', 'Bengkel Astro')
 CS_BOT_NAME = os.getenv('CS_BOT_NAME','Michelle')
 
-
 def run_chatbot():
     """Run The Chatbot Flow"""
     config = Config()
@@ -32,7 +31,6 @@ def run_chatbot():
     initial_state : ConversationState = {
         "messages": [],
         "user_intent": None,
-        "context": {"last_search_results": []},
         "cart_items": cart,
         "user_id": "",
         "current_step": "start",
@@ -77,7 +75,6 @@ def run_server():
     initial_state : ConversationState = {
         "messages": [],
         "user_intent": None,
-        "context": {"last_search_results": []},
         "cart_items": cart,
         "user_id": "",
         "current_step": "start",
@@ -113,7 +110,6 @@ def run_windows_tui():
     initial_state : ConversationState = {
         "messages": [],
         "user_intent": None,
-        "context": {"last_search_results": []},
         "cart_items": cart,
         "user_id": "",
         "current_step": "start",
