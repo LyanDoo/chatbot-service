@@ -56,22 +56,6 @@ class CustomerServiceWorkflow(ChatModel):
         self.total_output_token = 0
         self.total_cost = 0
         self.last_activity_timestamp = None
-
-        try:
-            df = pd.read_csv("data/data_produk.csv")
-            df = df.rename(columns={
-                "Kode": "id",
-                "Nama Barang": "nama_barang",
-                "Stok": "stok",
-                "Harga": "harga",
-                "Satuan": "unit",
-                "Kategori": "kategori"
-            })
-            self.products = df.to_dict(orient="records")
-            logger.info(f"Loaded {len(self.products)} products from CSV")
-        except Exception as e:
-            logger.error(f"Failed to load products: {e}")
-            self.products = []
     
     def _create_tools(self) -> List[BaseTool]:
         """Create all available tools."""
@@ -380,32 +364,13 @@ class CustomerServiceWorkflow(ChatModel):
                     clean_text = vision_result.get("clean_text", "")
                     search_query = clean_text.strip() or brand
 
-                    best_product = fuzzy_match_products(
-                        search_query,
-                        self.products,
-                        brand=brand,
-                        score_cutoff=40
+                    vision_context = (
+                        f"User just sent an image\n"
+                        f"[Image Analysis]\n"
+                        f"- Detected brand: {brand}\n"
+                        f"- OCR text: {clean_text}\n"
+                        f"User says:\n {message}"
                     )
-
-                    if not best_product:
-                        vision_context = (
-                            f"[Image Analysis]\n"
-                            f"- Detected brand: {brand}\n"
-                            f"- OCR text: {clean_text}\n"
-                            f"- No product match found in database.\n"
-                            f"User says: {message}"
-                        )
-                    else:
-                        vision_context = (
-                            f"[Image Analysis]\n"
-                            f"- Detected brand: {brand}\n"
-                            f"- OCR text: {clean_text}\n"
-                            f"- Fuzzy best match: {best_product['nama_barang']} "
-                            f"(ID: {best_product['id']}, Harga: Rp {best_product['harga']}, "
-                            f"Stok: {best_product['stok']} {best_product['unit']}, "
-                            f"Similarity: {best_product['match_score']}%)\n"
-                            f"User says: {message}"
-                        )
             
                     human_message = HumanMessage(content=vision_context)
                     self.state['messages'] = [human_message]

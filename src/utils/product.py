@@ -13,9 +13,10 @@ def search_products(vector_db: VectorDatabase, query: str, k: int = 5) -> str:
         )
         
         if not results:
-            logger.info("Product not found")
+            logger.warning("Product not found")
             return "Tidak ada produk yang ditemukan untuk pencarian Anda."
         
+        logger.info("Product found")
         # Store search results in context for later use
         search_results = []
         formatted_results = []
