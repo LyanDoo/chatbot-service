@@ -14,10 +14,9 @@ from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
 from src.utils.backend_utils import get_user, upsert_user, create_user_transaction
-from src.utils.vision_utils import analyze_image, fuzzy_match_products 
+from src.utils.vision_utils import analyze_image 
 from src.channels.channel import Channel
 from dotenv import load_dotenv
-import pandas as pd
 import logging
 import os
 import time
@@ -26,6 +25,9 @@ import base64
 logger = logging.getLogger("ai_assistant")
 load_dotenv()
 CHAT_TIMEOUT = int(os.getenv('CHAT_TIMEOUT','60'))
+LOCAL_IMAGE_PROCESSING = os.getenv('LOCAL_IMAGE_PROCESSING', 'false')
+logger.info(f'Chat Timeout: {CHAT_TIMEOUT}')
+logger.info(f'Local Image Processing: {LOCAL_IMAGE_PROCESSING}')
 
 # LangGraph Workflow
 class CustomerServiceWorkflow(ChatModel):
@@ -103,7 +105,6 @@ class CustomerServiceWorkflow(ChatModel):
                                 tool_response = "notice: No products found."
                             else:
                                 tool_response = result
-                    
 
                     elif tool_name == "add_to_cart_tool":
                         items = CartItem(
@@ -342,41 +343,57 @@ class CustomerServiceWorkflow(ChatModel):
         config = {"thread_id": user_id}
 
         if "image" in kwargs:
-            try:
-                # Run CLIP + OCR
-                img_b64 = kwargs['image']
-                image_bytes = base64.b64decode(img_b64)
-                vision_result = analyze_image(image_bytes)
-                # --- Fallback if OCR/CLIP not confident ---
-                if vision_result.get("fallback", False):
-                    vision_context = (
-                        f"[Image Analysis - Low Confidence]\n"
-                        f"- OCR raw tokens: {vision_result.get('ocr_text', [])}\n"
-                        f"- No reliable brand/spec detected.\n"
-                        f"User says: {message}\n"
-                        f"(Image attached)"
-                    )
-                    human_message = HumanMessage(content=vision_context)
-                    self.state['messages'] = [human_message]
-                else:
-                    # Normal path with fuzzy search
-                    brand = vision_result.get("brand", "Unknown")
-                    clean_text = vision_result.get("clean_text", "")
-                    search_query = clean_text.strip() or brand
+            if LOCAL_IMAGE_PROCESSING == 'true':
+                try:
+                    # Run CLIP + OCR
+                    img_b64 = kwargs['image']
+                    image_bytes = base64.b64decode(img_b64)
+                    vision_result = analyze_image(image_bytes)
+                    # --- Fallback if OCR/CLIP not confident ---
+                    if vision_result.get("fallback", False):
+                        vision_context = (
+                            f"[Image Analysis - Low Confidence]\n"
+                            f"- OCR raw tokens: {vision_result.get('ocr_text', [])}\n"
+                            f"- No reliable brand/spec detected.\n"
+                            f"User says: {message}\n"
+                            f"(Image attached)"
+                        )
+                        human_message = HumanMessage(content=vision_context)
+                        self.state['messages'] = [human_message]
+                    else:
+                        brand = vision_result.get("brand", "Unknown")
+                        clean_text = vision_result.get("clean_text", "")
+                        vision_context = (
+                            f"User just sent an image\n"
+                            f"[Image Analysis]\n"
+                            f"- Detected brand: {brand}\n"
+                            f"- OCR text: {clean_text}\n"
+                            f"User says:\n {message}"
+                        )
+                
+                        human_message = HumanMessage(content=vision_context)
+                        self.state['messages'] = [human_message]
+                except Exception as e:
+                    logger.error(f"Vision analysis failed: {str(e)}")
+                    self.state['messages'] = [HumanMessage(content=message)]
 
-                    vision_context = (
-                        f"User just sent an image\n"
-                        f"[Image Analysis]\n"
-                        f"- Detected brand: {brand}\n"
-                        f"- OCR text: {clean_text}\n"
-                        f"User says:\n {message}"
-                    )
-            
-                    human_message = HumanMessage(content=vision_context)
-                    self.state['messages'] = [human_message]
-            except Exception as e:
-                logger.error(f"Vision analysis failed: {str(e)}")
-                self.state['messages'] = [HumanMessage(content=message)]
+            else:
+                human_message = {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": message,
+                        },
+                        {
+                            "type": "image",
+                            "source_type": "base64",
+                            "mime_type": "image/jpeg",
+                            "data": kwargs['image'],
+                        },
+                    ],
+                }
+                self.state['messages'] = [human_message]
         else:
             self.state['messages'] = [HumanMessage(content=message)]
         
@@ -386,7 +403,6 @@ class CustomerServiceWorkflow(ChatModel):
                 self.state,
                 config=RunnableConfig(configurable=config)
             )
-            
 
             # Return the last AI message
             messages = result.get("messages", [])

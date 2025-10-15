@@ -1,5 +1,9 @@
-from src.core.ai_assistant import CustomerServiceWorkflow, ConversationState
 from src.core.config import Config, setup_logging
+import logging
+setup_logging()
+logger = logging.getLogger('main')
+
+from src.core.ai_assistant import CustomerServiceWorkflow, ConversationState
 from src.core.db import VectorDatabase
 from src.core.schema import CustomerProfile, TenantProfile
 from src.channels.whatsapp import WhatsappChannel
@@ -10,13 +14,8 @@ from dotenv import load_dotenv
 from typing import Tuple
 import sys
 import os
-import logging
 
-setup_logging()
 load_dotenv()
-
-logger = logging.getLogger('main')
-
 COMPANY_NAME = os.getenv('COMPANY_NAME', 'Bengkel Astro')
 CS_BOT_NAME = os.getenv('CS_BOT_NAME','Michelle')
 
