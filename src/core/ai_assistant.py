@@ -20,7 +20,6 @@ from dotenv import load_dotenv
 import logging
 import os
 import time
-import base64
 
 logger = logging.getLogger("ai_assistant")
 load_dotenv()
@@ -346,9 +345,7 @@ class CustomerServiceWorkflow(ChatModel):
             if LOCAL_IMAGE_PROCESSING == 'true':
                 try:
                     # Run CLIP + OCR
-                    img_b64 = kwargs['image']
-                    image_bytes = base64.b64decode(img_b64)
-                    vision_result = analyze_image(image_bytes)
+                    vision_result = analyze_image(kwargs['image'])
                     # --- Fallback if OCR/CLIP not confident ---
                     if vision_result.get("fallback", False):
                         vision_context = (

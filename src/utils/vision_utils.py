@@ -6,6 +6,7 @@ import re
 import base64
 import logging
 import pandas as pd
+import base64
 from PIL import Image
 from rapidfuzz import fuzz, process
 
@@ -140,11 +141,12 @@ def clean_ocr_text(tokens: list[str], brand: str = "") -> str:
 # ---------------------------
 # Main analysis
 # ---------------------------
-def analyze_image(image_bytes: bytes):
+def analyze_image(img_b64):
     """
     Run OCR to detect brand, confirm with CLIP.
     """
     logger.info("Starting image analysis...")
+    image_bytes = base64.b64decode(img_b64)
 
     # OCR
     ocr_results = ocr_reader.readtext(image_bytes)
