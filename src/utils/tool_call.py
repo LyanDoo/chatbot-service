@@ -10,6 +10,20 @@ class ProductSearchInput(BaseModel):
     # category: Optional[str] = Field(description="Product category filter", default=None)
 
 # Tool Definitions
+@tool
+def search_products_tool(query: str, k: int) -> str:
+    """
+    Search(query) product in database.
+
+    Args:
+        query (str)         : Search query for products
+        k (int)             : Number of results to return
+
+    Returns:
+        str: Result
+    """
+    return "placeholder" 
+
 @tool(args_schema=CartItem)
 def add_to_cart_tool(product_id: str, product_name: str, quantity: int, unit_price: float) -> str:
     """

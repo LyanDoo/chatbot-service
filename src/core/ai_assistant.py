@@ -4,12 +4,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langchain_core.messages import SystemMessage, ToolMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
-from langchain.tools import StructuredTool, BaseTool
+from langchain.tools import BaseTool
 from src.core.db import VectorDatabase
 from src.core.config import Config
 from src.core.schema import ConversationState, CartItem, ChatModel, TenantProfile
-from src.utils.tool_call import ProductSearchInput, add_to_cart_tool, view_cart_tool, remove_from_cart_tool, save_profile_tool, create_order_tool
-from src.utils.tool_call import update_item_quantity_tool, clear_cart_tool
+from src.utils.tool_call import add_to_cart_tool, view_cart_tool, remove_from_cart_tool, save_profile_tool, create_order_tool
+from src.utils.tool_call import update_item_quantity_tool, clear_cart_tool, search_products_tool
 from src.utils.cart import CartManager, create_order
 from src.utils.customer_data import save_profile
 from src.utils.product import search_products
@@ -26,8 +26,6 @@ import base64
 logger = logging.getLogger("ai_assistant")
 load_dotenv()
 CHAT_TIMEOUT = int(os.getenv('CHAT_TIMEOUT','60'))
-
-
 
 # LangGraph Workflow
 class CustomerServiceWorkflow(ChatModel):
@@ -62,12 +60,12 @@ class CustomerServiceWorkflow(ChatModel):
         try:
             df = pd.read_csv("data/data_produk.csv")
             df = df.rename(columns={
-            "Kode": "id",
-            "Nama Barang": "nama_barang",
-            "Stok": "stok",
-            "Harga": "harga",
-            "Satuan": "unit",
-            "Kategori": "kategori"
+                "Kode": "id",
+                "Nama Barang": "nama_barang",
+                "Stok": "stok",
+                "Harga": "harga",
+                "Satuan": "unit",
+                "Kategori": "kategori"
             })
             self.products = df.to_dict(orient="records")
             logger.info(f"Loaded {len(self.products)} products from CSV")
@@ -84,25 +82,9 @@ class CustomerServiceWorkflow(ChatModel):
             remove_from_cart_tool,
             save_profile_tool, 
             create_order_tool,
-            clear_cart_tool
+            clear_cart_tool,
+            search_products_tool
         ]
-
-        # Product search tool
-        def search_wrapper(query: str, k: int = 5) -> str:
-            if not query or not query.strip():
-                return {"result": [], "error": "Query cannot be empty."}
-            results = search_products(self.vector_db, query, k)
-            if not results:
-                return {"result": [], "notice": "No products found."}
-            return {"result": results}
-        
-        search_tool = StructuredTool.from_function(
-            func=search_wrapper,
-            name="search_products",
-            description="Search for products in the database using natural language queries",
-            args_schema=ProductSearchInput
-        )
-        tools.append(search_tool)
         return tools
 
     def _create_workflow(self):
@@ -127,16 +109,16 @@ class CustomerServiceWorkflow(ChatModel):
                     logger.info(f"Invoking tool: {tool_name} with args: {tool_args}")
 
                     # Route to the correct tool
-                    if tool_name == "search_products":
+                    if tool_name == "search_products_tool":
                         query_val = tool_args.get('query', '')
                         if not query_val or not query_val.strip():
-                            tool_response = {"result": [], "error": "Query cannot be empty."}
+                            tool_response = "error: Query cannot be empty."
                         else:
                             result = search_products(self.vector_db, query_val, tool_args.get('k', 5))
                             if not result:
-                                tool_response = {"result": [], "notice": "No products found."}
+                                tool_response = "notice: No products found."
                             else:
-                                tool_response = {"result": result}
+                                tool_response = result
                     
 
                     elif tool_name == "add_to_cart_tool":
@@ -273,7 +255,7 @@ class CustomerServiceWorkflow(ChatModel):
         logger.info(f"[LLM] Last route message content: {state['last_route_message'].content}")
         if hasattr(state['last_route_message'], 'tool_calls'):
             intent = "tools"
-            logger.info(f"[LLM] Tool calls decided: {state['last_route_message'].tool_calls}")
+            logger.info(f"[LLM] Tool calls decided: {getattr(state['last_route_message'], 'tool_calls', None)}")
             state['messages'].append(state['last_route_message'])
         
         # Ensure intent is a string or None
@@ -370,10 +352,6 @@ class CustomerServiceWorkflow(ChatModel):
         
         state["messages"].append(response)
         return state
-    
-
-
-    
     
     def chat(self, message: str, user_id: str = "default", **kwargs):
         """Process a chat message through the workflow, with vision support."""

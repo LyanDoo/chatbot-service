@@ -81,7 +81,7 @@ LOGGING_CONFIG = {
     },
     'loggers': {
         '': {  # Root logger
-            'handlers': ['console', 'file_info', 'file_error', 'console_error'],
+            'handlers': [ 'file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False
         },
@@ -121,6 +121,11 @@ LOGGING_CONFIG = {
             'propagate': False
         },
         'api_backend': {
+            'handlers': ['file_info', 'file_error', 'console_error'],
+            'level': 'INFO',
+            'propagate': False
+        },
+        'vision_utils': {
             'handlers': ['file_info', 'file_error', 'console_error'],
             'level': 'INFO',
             'propagate': False

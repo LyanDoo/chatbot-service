@@ -1,15 +1,15 @@
 import torch
 import clip
-from PIL import Image
 import easyocr
 import io
 import re
 import base64
 import logging
 import pandas as pd
+from PIL import Image
 from rapidfuzz import fuzz, process
 
-logger = logging.getLogger("ai_assistant")
+logger = logging.getLogger("vision_utils")
 
 # Setup device
 device = "cuda" if torch.cuda.is_available() else "cpu"
