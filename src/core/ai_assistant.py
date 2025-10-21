@@ -359,12 +359,14 @@ class CustomerServiceWorkflow(ChatModel):
                         self.state['messages'] = [human_message]
                     else:
                         brand = vision_result.get("brand", "Unknown")
-                        clean_text = vision_result.get("clean_text", "")
+                        ocr_text = vision_result.get("ocr_text", "")
+                        image_type = vision_result.get("image_type","")
                         vision_context = (
                             f"User just sent an image\n"
                             f"[Image Analysis]\n"
+                            f"- Detected Image Type: {image_type}\n"
                             f"- Detected brand: {brand}\n"
-                            f"- OCR text: {clean_text}\n"
+                            f"- OCR text: {ocr_text}\n"
                             f"User says:\n {message}"
                         )
                 
